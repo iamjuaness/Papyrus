@@ -1,6 +1,8 @@
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import styles from "./App.module.css";
+import type { Book } from "./features/library/api";
 import { LibraryScreen } from "./features/library/LibraryScreen";
+import { ReaderScreen } from "./features/reader/ReaderScreen";
 import { useLibrary } from "./features/library/useLibrary";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { initialTheme } from "./themes/theme";
@@ -20,9 +22,14 @@ export default function App() {
     ),
   );
 
+  const [reading, setReading] = useState<Book | null>(null);
+  const closeBook = useCallback(() => setReading(null), []);
+
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  if (reading) return <ReaderScreen book={reading} onClose={closeBook} />;
 
   return (
     <div className={styles.shell}>
@@ -78,7 +85,12 @@ export default function App() {
         <main className={styles.main}>
           {error && <p role="alert">{error}</p>}
           {library && screen === "library" && (
-            <LibraryScreen library={library} query={query} onAddFolder={addFolder} />
+            <LibraryScreen
+              library={library}
+              query={query}
+              onAddFolder={addFolder}
+              onOpen={setReading}
+            />
           )}
           {screen === "settings" && (
             <SettingsScreen

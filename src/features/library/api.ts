@@ -35,3 +35,11 @@ export const onLibraryChanged = (handler: () => void) =>
   listen("library-changed", handler);
 
 export const coverUrl = (path: string) => convertFileSrc(path);
+
+export type Progress = { location: string; fraction: number };
+
+export const openBook = (id: number) => invoke<ArrayBuffer>("open_book", { id });
+export const getProgress = (id: number) =>
+  invoke<Progress | null>("get_progress", { id });
+export const saveProgress = (id: number, progress: Progress) =>
+  invoke<void>("save_progress", { id, ...progress });

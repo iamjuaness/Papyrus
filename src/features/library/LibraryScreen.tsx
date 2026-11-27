@@ -6,9 +6,10 @@ type Props = {
   library: Library;
   query: string;
   onAddFolder: () => void;
+  onOpen: (book: Book) => void;
 };
 
-export function LibraryScreen({ library, query, onAddFolder }: Props) {
+export function LibraryScreen({ library, query, onAddFolder, onOpen }: Props) {
   const { books, folders, errors } = library;
   const found = searchBooks(books, query);
 
@@ -49,35 +50,43 @@ export function LibraryScreen({ library, query, onAddFolder }: Props) {
       {books.length > 0 && found.length === 0 && <p>Sin resultados para «{query}».</p>}
       <ul className={styles.grid}>
         {found.map((book) => (
-          <BookCard key={book.id} book={book} />
+          <BookCard key={book.id} book={book} onOpen={() => onOpen(book)} />
         ))}
       </ul>
     </section>
   );
 }
 
-function BookCard({ book }: { book: Book }) {
+function BookCard({ book, onOpen }: { book: Book; onOpen: () => void }) {
   const authors = book.authors.join(", ") || "Autor desconocido";
   return (
     <li className={styles.card}>
-      {book.coverPath ? (
-        <img
-          className={styles.cover}
-          src={coverUrl(book.coverPath)}
-          alt=""
-          loading="lazy"
-        />
-      ) : (
-        // Generated binding; the hue is stable for each book.
-        <div
-          className={`${styles.cover} ${styles.binding}`}
-          style={{ backgroundColor: `hsl(${(book.id * 47) % 360} 35% 24%)` }}
-          aria-hidden="true"
-        >
-          <span>{book.title}</span>
-          <small>{authors}</small>
-        </div>
-      )}
+      <button
+        type="button"
+        className={styles.open}
+        disabled={!book.available}
+        aria-label={`Leer ${book.title}`}
+        onClick={onOpen}
+      >
+        {book.coverPath ? (
+          <img
+            className={styles.cover}
+            src={coverUrl(book.coverPath)}
+            alt=""
+            loading="lazy"
+          />
+        ) : (
+          // Generated binding; the hue is stable for each book.
+          <div
+            className={`${styles.cover} ${styles.binding}`}
+            style={{ backgroundColor: `hsl(${(book.id * 47) % 360} 35% 24%)` }}
+            aria-hidden="true"
+          >
+            <span>{book.title}</span>
+            <small>{authors}</small>
+          </div>
+        )}
+      </button>
       <h3 className={styles.title} title={book.title}>
         {book.title}
       </h3>

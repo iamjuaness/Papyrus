@@ -24,6 +24,19 @@
   contain-intrinsic-size: auto 18rem;
 }
 
+.open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.open:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .cover {
   display: block;
   width: 100%;
