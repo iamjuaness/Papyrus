@@ -2,7 +2,10 @@ use std::{path::Path, time::Duration};
 
 use rusqlite::Connection;
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_library.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_library.sql"),
+    include_str!("../migrations/002_progress.sql"),
+];
 
 /// Opens the database and applies pending migrations.
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

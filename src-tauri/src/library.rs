@@ -150,6 +150,53 @@ pub fn file_errors(conn: &Connection) -> rusqlite::Result<Vec<FileError>> {
     .collect()
 }
 
+/// A readable copy of the book, if any of its files is still on disk.
+pub fn book_file(conn: &Connection, id: i64) -> rusqlite::Result<Option<PathBuf>> {
+    let paths: Vec<String> = conn
+        .prepare(
+            "SELECT path FROM book_files
+             WHERE book_id = ?1 AND missing = 0 AND error IS NULL ORDER BY path",
+        )?
+        .query_map([id], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(paths.into_iter().map(PathBuf::from).find(|p| p.is_file()))
+}
+
+#[derive(Serialize)]
+pub struct Progress {
+    pub location: String,
+    pub fraction: f64,
+}
+
+pub fn progress(conn: &Connection, id: i64) -> rusqlite::Result<Option<Progress>> {
+    let mut statement =
+        conn.prepare("SELECT location, fraction FROM progress WHERE book_id = ?1")?;
+    let mut rows = statement.query([id])?;
+    rows.next()?
+        .map(|row| {
+            Ok(Progress {
+                location: row.get(0)?,
+                fraction: row.get(1)?,
+            })
+        })
+        .transpose()
+}
+
+pub fn save_progress(conn: &Connection, id: i64, progress: &Progress) -> rusqlite::Result<()> {
+    let now = std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    conn.execute(
+        "INSERT INTO progress (book_id, location, fraction, updated_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (book_id) DO UPDATE SET
+             location = excluded.location,
+             fraction = excluded.fraction,
+             updated_at = excluded.updated_at",
+        params![id, progress.location, progress.fraction, now],
+    )?;
+    Ok(())
+}
+
 pub fn scan(
     conn: &Connection,
     covers: &Path,
@@ -498,5 +545,35 @@ mod tests {
 
         assert!(library.books().is_empty());
         assert!(library.path("a.epub").is_file());
+    }
+
+    #[test]
+    fn progress_follows_the_book_when_its_file_moves() {
+        let library = Library::new();
+        library.add("a.epub", "Uno", "texto");
+        library.scan();
+        let id = library.books()[0].id;
+        assert!(progress(&library.conn, id).unwrap().is_none());
+
+        let saved = |location: &str, fraction| Progress {
+            location: location.into(),
+            fraction,
+        };
+        save_progress(&library.conn, id, &saved("epubcfi(/6/2!/4/2)", 0.1)).unwrap();
+        save_progress(&library.conn, id, &saved("epubcfi(/6/4!/4/2)", 0.4)).unwrap();
+        fs::rename(library.path("a.epub"), library.path("b.epub")).unwrap();
+        library.scan();
+
+        let found = progress(&library.conn, id).unwrap().unwrap();
+        assert_eq!(found.location, "epubcfi(/6/4!/4/2)");
+        assert_eq!(found.fraction, 0.4);
+        assert_eq!(
+            book_file(&library.conn, id).unwrap(),
+            Some(library.path("b.epub"))
+        );
+
+        fs::remove_file(library.path("b.epub")).unwrap();
+        library.scan();
+        assert_eq!(book_file(&library.conn, id).unwrap(), None);
     }
 }

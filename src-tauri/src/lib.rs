@@ -6,7 +6,7 @@ mod watch;
 use std::{path::PathBuf, sync::mpsc::Sender};
 
 use rusqlite::Connection;
-use tauri::{Emitter, Manager, State, WebviewWindow};
+use tauri::{Emitter, Manager, State, WebviewWindow, ipc::Response};
 use tauri_plugin_dialog::DialogExt;
 
 struct AppState {
@@ -61,6 +61,46 @@ fn remove_folder(id: i64, state: State<AppState>) -> Result<(), String> {
     state.request_scan()
 }
 
+/// Books larger than this are refused instead of being loaded into memory.
+const MAX_BOOK_BYTES: u64 = 512 * 1024 * 1024;
+
+/// The web view names a book, never a path, so it can only read library files.
+#[tauri::command(async)]
+fn open_book(id: i64, state: State<AppState>) -> Result<Response, String> {
+    let path = library::book_file(&state.db()?, id)
+        .map_err(|e| e.to_string())?
+        .ok_or("El archivo del libro no está disponible.")?;
+    let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    if size > MAX_BOOK_BYTES {
+        return Err("El libro es demasiado grande para abrirlo.".into());
+    }
+    std::fs::read(&path)
+        .map(Response::new)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn get_progress(id: i64, state: State<AppState>) -> Result<Option<library::Progress>, String> {
+    library::progress(&state.db()?, id).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn save_progress(
+    id: i64,
+    location: String,
+    fraction: f64,
+    state: State<AppState>,
+) -> Result<(), String> {
+    if !location.starts_with("epubcfi(")
+        || location.len() > 4096
+        || !(0.0..=1.0).contains(&fraction)
+    {
+        return Err("Posición de lectura no válida.".into());
+    }
+    let progress = library::Progress { location, fraction };
+    library::save_progress(&state.db()?, id, &progress).map_err(|e| e.to_string())
+}
+
 #[tauri::command(async)]
 fn rescan(state: State<AppState>) -> Result<(), String> {
     state.request_scan()
@@ -97,7 +137,10 @@ pub fn run() {
             list_file_errors,
             add_folder,
             remove_folder,
-            rescan
+            rescan,
+            open_book,
+            get_progress,
+            save_progress
         ])
         .run(tauri::generate_context!())
         .expect("error while running Papyrus");
