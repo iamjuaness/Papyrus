@@ -1,0 +1,320 @@
+# Papyrus — Plan del producto
+
+App de escritorio para Windows para leer y organizar tu biblioteca personal. El nombre viene del papiro, el soporte de los rollos de la Biblioteca de Alejandría.
+
+## 1. Visión
+
+Tres promesas, en orden de prioridad:
+
+1. **Leer cómodo**: papel cálido, buena tipografía y nada que distraiga.
+2. **Biblioteca viva**: eliges una carpeta y los libros aparecen solos, ordenados por autor y saga.
+3. **Sentirse en una biblioteca real**: madera, estanterías, lomos y luz de lámpara.
+
+Principios: funciona sin internet, nunca borra tus archivos, solo los modifica cuando tú editas sus metadatos, no envía datos a ningún servidor y no abre libros con DRM.
+
+## 2. Referentes y qué tomamos de cada uno
+
+| Referente | Fortaleza | Qué tomamos |
+|---|---|---|
+| Calibre | Gestión de bibliotecas grandes y metadatos | Series, autores, edición de metadatos, lectura de `metadata.opf` |
+| Thorium Reader | EPUB 3 y accesibilidad | Teclado, lector de pantalla, estándares |
+| Readest (Tauri) | Funciones modernas de lectura | Regla de lectura, vista dividida, TTS, OPDS |
+| Kindle / Kobo / Apple Books | Hábito de lectura | Tiempo restante, metas, estadísticas, siguiente de la saga |
+
+**Readest ya existe**, usa Tauri y cubre muchas funciones. Su licencia es AGPL-3.0, así que copiar su código obligaría a publicar Papyrus bajo la misma licencia. Papyrus se construye desde cero sobre `foliate-js` (MIT) y se diferencia por la experiencia de biblioteca física, las sagas, la sincronización de carpetas y el español como idioma principal.
+
+## 3. Funcionalidades
+
+### 3.1 Biblioteca y sincronización
+
+- Una o varias carpetas de libros, con subcarpetas.
+- Detección en tiempo real y reescaneo al abrir la app.
+- Espera a que un archivo termine de copiarse antes de importarlo.
+- Identidad por huella del texto del libro, sin contar sus metadatos: mover, renombrar o editar metadatos (aquí o en otra app) conserva progreso y notas.
+- Un archivo borrado queda como "no disponible"; sus datos se conservan.
+- Si la carpeta entera no está disponible (disco desconectado), no se marca nada como borrado.
+- Detección de duplicados.
+- Importar arrastrando archivos (copia a la carpeta elegida).
+- Los archivos corruptos o protegidos se listan con el motivo, sin frenar el escaneo.
+
+### 3.2 Organización
+
+- Vistas por autor, título, saga, género, etiqueta, colección, estado (por leer, leyendo, leído, abandonado), fecha de adición, última lectura y valoración.
+- **Sagas**: orden numérico (admite 2.5), huecos visibles ("te falta el tomo 3") y progreso total.
+- Origen de la saga, por prioridad: edición manual, `metadata.opf`, metadatos del libro (`calibre:series`, `belongs-to-collection`), estructura de carpetas (`Autor/Saga/01 - Título`).
+- Nombre de autor ordenable ("García Márquez, Gabriel") y fusión de variantes.
+- Colecciones manuales y estanterías inteligentes (por reglas).
+- Búsqueda instantánea y filtros combinables.
+- Edición de metadatos y portada, individual o en lote, **guardada dentro del archivo del libro** para que otras apps vean los cambios.
+
+#### Edición de metadatos
+
+Campos: título, autor y nombre ordenable, género, saga y número, descripción, idioma, editorial, fecha, ISBN, etiquetas y portada.
+
+| Formato | Dónde se escribe | Fase |
+|---|---|---|
+| EPUB | OPF interno (la saga en formato Calibre y EPUB 3) | 0.5 |
+| PDF | Info y XMP; la saga no tiene campo estándar, otras apps pueden ignorarla | 0.7 |
+| CBZ | `ComicInfo.xml` | 0.7 |
+| FB2 | `title-info` | 0.7 |
+| MOBI, AZW3, TXT, Markdown | Solo en Papyrus; la app lo avisa antes de guardar | — |
+
+Escritura segura:
+
+1. Copia de seguridad del original en la carpeta de datos de la app.
+2. Escritura en un archivo temporal.
+3. Validación: el temporal se abre de nuevo y su texto no ha cambiado.
+4. Reemplazo atómico del original.
+5. El vigilante de carpetas reconoce el cambio como propio.
+
+Si el archivo está en uso, es de solo lectura, está cifrado o firmado, no se toca y se explica el motivo. Desde la app se puede restaurar el original.
+
+### 3.3 Lector
+
+- Modo paginado (una o dos páginas) y modo desplazamiento continuo.
+- Animación al pasar página, a elegir: **Hoja real**, Deslizar, Fundido o Ninguna.
+- Hoja real: la hoja se curva, muestra su reverso y proyecta sombra; se puede arrastrar desde la esquina y soltar para completar o cancelar. Velocidad y sonido de papel ajustables.
+- Las animaciones solo aplican al modo paginado y respetan "reducir movimiento" de Windows, salvo que las actives a mano.
+- Reanuda en la posición exacta.
+- Índice, barra de progreso con marcas de capítulo y botón "volver donde estaba".
+- Notas al pie en ventana emergente.
+- Zoom de imágenes.
+- Teclado, rueda, clic en los márgenes y control de presentaciones.
+- Búsqueda dentro del libro.
+- Marcadores, resaltados en varios colores y notas.
+- Exportación de notas a Markdown (compatible con Obsidian).
+- Diccionario sin conexión.
+- Varias ventanas o vista dividida (posterior a 1.0).
+
+### 3.4 Confort visual: efecto papel
+
+Un monitor no puede reproducir la tinta electrónica. El objetivo es reducir brillo, contraste agresivo y luz azul. No se promete ningún efecto médico.
+
+- Papeles: Blanco hueso, Crema, Sepia, Gris, Noche cálida y Negro OLED.
+- Grano de papel como textura estática en mosaico, con intensidad de 0 a 100 %.
+- Tinta gris muy oscura en lugar de negro puro.
+- Controles propios de calidez y atenuación.
+- Cambio automático de tema según la hora.
+- Sombra de lomo central en modo de dos páginas.
+- Tipografías libres (OFL): Literata, EB Garamond, Crimson Pro, Atkinson Hyperlegible y OpenDyslexic.
+- Ajustes de tamaño, interlineado, márgenes, ancho de línea (60 a 75 caracteres por defecto), justificación y guionado por idioma.
+- Perfiles de lectura guardados.
+- Regla de lectura y modo párrafo.
+- Descanso visual 20-20-20, opcional y discreto.
+- Se respeta la opción de Windows "reducir movimiento".
+
+Se descarta la "lectura biónica": la prueba que encontramos no muestra mejora de velocidad.
+
+### 3.5 Ganas de seguir leyendo
+
+- Pantalla completa sin interfaz; los controles aparecen solo al pedirlos.
+- Paso de página inmediato, con capítulos precargados.
+- Una animación nunca bloquea: otra pulsación pasa de inmediato a la página siguiente.
+- "Tiempo para terminar el capítulo / el libro", calculado con tu velocidad.
+- "Continuar leyendo" como primera cosa al abrir la app.
+- Al terminar un libro: valorar y abrir el siguiente de la saga.
+- Meta diaria, rachas y estadísticas, todo opcional y sin castigos.
+- Sonido ambiente opcional: lluvia, chimenea, sala de lectura.
+
+### 3.6 Estilo "biblioteca real"
+
+- Madera de nogal, detalles de latón, papel envejecido y luz cálida.
+- Tipografía de rótulos clásica (Cinzel).
+- **Libros en 3D**: cada uno con portada, lomo, canto de páginas, grosor según extensión y sombra sobre el estante. Se hacen con transformaciones CSS 3D, sin motor 3D.
+- Tres vistas: **Estantería** (libros 3D ligeramente girados, portada visible), **Lomos** (libros 3D de canto, color tomado de la portada) y **Catálogo** (tabla densa).
+- Placas de latón para separar autores y sagas.
+- Al pasar el ratón el libro asoma y gira; al elegirlo sale del estante y se abre.
+- Libro sin portada: encuadernación generada con título y autor.
+- Texturas y sonidos con licencia CC0 o propios.
+- Tema claro ("sala de día") y oscuro ("sala nocturna").
+- La decoración nunca reduce contraste ni legibilidad; Catálogo sirve como vista sin adornos.
+
+## 4. Formatos
+
+| Formato | Motor | Fase |
+|---|---|---|
+| EPUB 2 y 3 | foliate-js | 0.2 y 0.3 |
+| PDF | PDF.js | 0.7 |
+| MOBI, AZW3, FB2, CBZ | foliate-js | 0.7 |
+| TXT, Markdown | Conversión interna | 0.7 |
+
+Fuera de alcance: libros con DRM. CBR y DJVU quedan sin fecha (CBR requiere revisar la licencia de UnRAR).
+
+## 5. Arquitectura
+
+| Capa | Elección |
+|---|---|
+| Escritorio | Tauri 2 (WebView2) |
+| Interfaz | React, TypeScript, Vite |
+| Estado | Zustand |
+| Estilos | CSS Modules y variables CSS para temas |
+| Lista grande | Virtualización con TanStack Virtual |
+| Núcleo | Rust |
+| Base de datos | SQLite con `rusqlite` y FTS5, solo accesible desde Rust |
+| Vigilancia de carpetas | `notify` con `notify-debouncer-full` |
+| Escritura de metadatos | Rust: `zip` y `quick-xml` (EPUB, CBZ, FB2), `lopdf` (PDF) |
+| Pruebas | `cargo test`, Vitest |
+| Distribución | Instalador NSIS, GitHub Releases, `tauri-plugin-updater` |
+
+```text
+Papyrus/
+├─ src/                  interfaz React
+│  ├─ features/          library, reader, annotations, stats, settings
+│  ├─ components/
+│  └─ themes/
+├─ src-tauri/
+│  ├─ src/               library (scan, watch), metadata, db, commands
+│  ├─ migrations/
+│  └─ capabilities/
+├─ vendor/foliate-js     submódulo git fijado a un commit
+├─ tests/fixtures/       libros de dominio público
+└─ .github/workflows/
+```
+
+Flujo de sincronización: carpeta → vigilante en Rust → cola con espera de estabilidad → hash y metadatos → SQLite → evento a la interfaz.
+
+### Modelo de datos
+
+`library_folders`, `books`, `book_files`, `authors`, `book_authors`, `series`, `collections`, `collection_books`, `tags`, `book_tags`, `progress`, `annotations`, `bookmarks`, `reading_sessions`, `settings`.
+
+La base de datos y las portadas viven en la carpeta de datos de la app, nunca en tu carpeta de libros.
+
+### Seguridad
+
+Un libro es contenido no confiable. `foliate-js` exige una Content Security Policy que bloquee los scripts del libro.
+
+- CSP con `script-src 'self'`; sin scripts ni recursos remotos desde el libro.
+- El contenido del libro no accede a los comandos de Tauri.
+- Permisos mínimos en `capabilities`; acceso a archivos limitado a las carpetas elegidas.
+- Límites de tamaño al descomprimir y rechazo de rutas con `..`.
+- Descripciones HTML de metadatos saneadas.
+- Prueba obligatoria en la fase 0.3 con un EPUB malicioso.
+
+### Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| `foliate-js` declara que su API no es estable | Submódulo fijado y un único adaptador propio |
+| Búsqueda dentro del libro lenta en `foliate-js` | Medir en 0.8; indexar con FTS5 si hace falta |
+| Soporte PDF experimental en `foliate-js` | Usar PDF.js directamente |
+| Windows SmartScreen avisa con instaladores sin firma | Documentarlo; valorar certificado en 1.0 |
+| Efectos visuales lentos | Texturas estáticas, 3D solo en libros visibles y medición en cada fase |
+| Hoja real: `foliate-js` pinta el texto en un `iframe`, que no se puede curvar directamente | Prototipo en 0.3; si no queda fluido, giro 3D de la hoja con sombra en lugar de curvatura |
+| Escribir metadatos puede dañar un libro | Copia de seguridad, validación, reemplazo atómico y pruebas con libros de varios orígenes |
+
+### Objetivos de rendimiento (a medir)
+
+Arranque en menos de 2 s, 5.000 libros con desplazamiento fluido, abrir un EPUB en menos de 1 s y pasar página en menos de 100 ms.
+
+## 6. Fases y versiones
+
+Cada fase termina con la app funcionando, un tag y un GitHub Release.
+
+- Rama única: `master`.
+- Los commits, tags y subidas los hace el propietario del repositorio; el asistente solo entrega el mensaje de cada commit.
+- Commits: Conventional Commits.
+- Cada release actualiza `CHANGELOG.md`.
+
+### v0.1.0 — Cimientos
+- [ ] Repositorio, `.gitignore`, `README.md`, `LICENSE`, `CHANGELOG.md`
+- [ ] Proyecto Tauri 2 con React y TypeScript
+- [ ] Variables de diseño y estructura de pantallas
+- [ ] Lint, formato, pruebas y CI en `windows-latest`
+
+**Listo cuando:** la ventana abre y la CI genera un instalador.
+
+### v0.2.0 — La biblioteca se llena
+- [ ] Elegir carpetas
+- [ ] Base de datos y migraciones
+- [ ] Escaneo, vigilancia, hash y estados "no disponible"
+- [ ] Metadatos y portadas de EPUB
+- [ ] Cuadrícula de portadas
+
+**Listo cuando:** un EPUB copiado a la carpeta aparece solo, y moverlo no lo duplica.
+
+### v0.3.0 — Primer lector
+- [ ] Integración de `foliate-js`
+- [ ] Paginado y desplazamiento, índice, teclado
+- [ ] Guardado de progreso
+- [ ] CSP y pruebas de seguridad
+- [ ] Prototipo de la animación Hoja real
+
+**Listo cuando:** se lee un libro completo, se reanuda en el mismo punto y el EPUB malicioso no ejecuta nada.
+
+### v0.4.0 — Papel y confort
+- [ ] Papeles, grano, calidez, atenuación y tema automático
+- [ ] Tipografías, ajustes y perfiles
+- [ ] Modo inmersivo y tiempo restante
+- [ ] Animaciones de página: Hoja real, Deslizar, Fundido y Ninguna
+
+**Listo cuando:** todos los ajustes se aplican sin perder la posición y la hoja se puede arrastrar con fluidez.
+
+### v0.5.0 — Orden en las estanterías
+- [ ] Autores, sagas, colecciones, etiquetas y estados
+- [ ] Búsqueda y filtros
+- [ ] Edición de metadatos y fusión de autores
+- [ ] Escritura segura en EPUB, con copia de seguridad y restauración
+
+**Listo cuando:** las sagas salen en orden con huecos señalados, y un autor o género editado se ve al importar el EPUB en Calibre.
+
+### v0.6.0 — La gran sala
+- [ ] Vistas Estantería, Lomos y Catálogo
+- [ ] Libros en 3D con portada, lomo, canto y sombra
+- [ ] Texturas, luz, animaciones y encuadernaciones generadas
+- [ ] Virtualización y accesibilidad
+
+**Listo cuando:** 5.000 libros se recorren con fluidez y todo funciona con teclado.
+
+### v0.7.0 — Todos los formatos
+- [ ] PDF, MOBI, AZW3, FB2, CBZ, TXT y Markdown
+- [ ] Tinte de papel en PDF
+- [ ] Escritura de metadatos en PDF, CBZ y FB2
+
+**Listo cuando:** cada formato importa, abre y guarda progreso, y los metadatos escritos se leen en otra app.
+
+### v0.8.0 — Al margen
+- [ ] Marcadores, resaltados y notas
+- [ ] Búsqueda en el libro y diccionario
+- [ ] Exportación a Markdown
+
+**Listo cuando:** las anotaciones sobreviven a reinicios y a mover el archivo.
+
+### v0.9.0 — Hábito lector
+- [ ] Estadísticas, metas y rachas
+- [ ] Siguiente de la saga
+- [ ] Sonido ambiente, regla de lectura y descanso visual
+
+**Listo cuando:** las estadísticas no cuentan el tiempo inactivo.
+
+### v1.0.0 — Apertura de Papyrus
+- [ ] Copia de seguridad y restauración
+- [ ] Actualizaciones automáticas firmadas (clave privada solo en GitHub Secrets)
+- [ ] Revisión de rendimiento, accesibilidad y seguridad
+- [ ] Pantalla de bienvenida, instalador, icono y capturas
+
+**Listo cuando:** una instalación limpia en Windows 11 funciona y se actualiza sola.
+
+### Después de 1.0
+
+| Versión | Contenido |
+|---|---|
+| 1.1 | Lectura en voz alta con voces de Windows |
+| 1.2 | Metadatos y portadas en línea (opcional), catálogos OPDS |
+| 1.3 | Vista dividida, estanterías compartibles |
+| 1.4 | Sincronización de progreso mediante carpeta en la nube |
+| 1.5 | Fichas de personajes y glosario por libro, sin spoilers |
+| 2.0 | macOS y Linux |
+
+## 7. Decisiones pendientes
+
+1. Repositorio público o privado.
+2. Licencia (sugerida: MIT).
+3. Idiomas de la interfaz en 1.0 (sugerido: español primero, textos preparados para traducir).
+
+## Fuentes
+
+- [foliate-js](https://github.com/johnfactotum/foliate-js): formatos, licencia, seguridad y estabilidad.
+- [Readest](https://github.com/readest/readest): funciones y licencia.
+- [Comparativa de lectores EPUB](https://admin365.blog/2026/08/15/best-epub-readers-for-windows-pc-in-2026-tested/): referencia orientativa.
+- [¿Funciona la lectura biónica?](https://iterativeimprovements.substack.com/p/does-bionic-reading-work)
+- [Estudio sobre lectores electrónicos y dislexia](https://cfa.harvard.edu/news/smithsonian-experts-find-e-readers-can-make-reading-easier-those-dyslexia): líneas cortas.
