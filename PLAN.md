@@ -270,11 +270,13 @@ Cada fase termina con la app funcionando, un tag y un GitHub Release.
 **Listo cuando:** un EPUB copiado a la carpeta aparece solo, y moverlo no lo duplica.
 
 ### v0.3.0 — Primer lector
-- [ ] Integración de `foliate-js`
-- [ ] Paginado y desplazamiento, índice, teclado
-- [ ] Guardado de progreso
-- [ ] CSP y pruebas de seguridad
-- [ ] Prototipo de la animación Hoja real
+- [x] Integración de `foliate-js`
+- [x] Paginado y desplazamiento, índice, teclado
+- [x] Guardado de progreso
+- [x] CSP y pruebas de seguridad
+- [x] Prototipo de la animación Hoja real
+
+Resultado del prototipo: la hoja gira sobre el lomo en 3D y se oscurece al levantarse; se ve fluida. La curvatura real y el arrastre desde la esquina quedan para la 0.4.
 
 **Listo cuando:** se lee un libro completo, se reanuda en el mismo punto y el EPUB malicioso no ejecuta nada.
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0] - 2026-11-27
+
+### Añadido
+- Lector de EPUB con foliate-js: modo paginado y de desplazamiento, índice y teclado.
+- El progreso se guarda solo y el libro se reanuda en el mismo punto.
+- Prototipo de la animación "Hoja real" y opción Deslizar.
+
+### Seguridad
+- Política de contenido que impide ejecutar scripts de los libros, comprobada con un EPUB malicioso.
+- Los enlaces de los libros a la web no se abren.
+
+### Cambiado
+- La CI publica la release al crear un tag, sin borrador.
+
 ## [0.2.0] - 2026-11-27
 
 ### Añadido
