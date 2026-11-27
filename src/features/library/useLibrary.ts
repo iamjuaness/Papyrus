@@ -1,0 +1,42 @@
+import { useCallback, useEffect, useState } from "react";
+import * as api from "./api";
+
+/** The library as the database sees it, reloaded whenever the scanner reports changes. */
+export function useLibrary() {
+  const [library, setLibrary] = useState<api.Library | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(
+    () =>
+      api.loadLibrary().then(
+        (next) => setLibrary(next),
+        (reason: unknown) => setError(String(reason)),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    // Subscribe before the first load, so no change falls between the two.
+    const subscription = api.onLibraryChanged(() => void reload());
+    void subscription.then(reload, (reason: unknown) => setError(String(reason)));
+    return () => void subscription.then((unlisten) => unlisten());
+  }, [reload]);
+
+  const run = async (action: () => Promise<void>) => {
+    setError(null);
+    try {
+      await action();
+      await reload();
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+
+  return {
+    library,
+    error,
+    addFolder: () => run(api.addFolder),
+    removeFolder: (id: number) => run(() => api.removeFolder(id)),
+    rescan: () => run(api.rescan),
+  };
+}

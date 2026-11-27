@@ -1,0 +1,70 @@
+.empty {
+  max-width: 32rem;
+  margin: 15vh auto 0;
+  text-align: center;
+}
+
+.errors {
+  margin-bottom: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* shortcut: skips painting off-screen cards; virtualize in 0.6 for very large libraries. */
+.card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 18rem;
+}
+
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 2px var(--radius) var(--radius) 2px;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 35%);
+}
+
+.binding {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-2);
+  border-left: 6px solid rgb(0 0 0 / 30%);
+  color: #f6e3b4;
+  font-family: Georgia, serif;
+  text-align: center;
+}
+
+.title {
+  display: -webkit-box;
+  margin: var(--space-2) 0 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.detail {
+  margin: var(--space-1) 0 0;
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+}
+
+.badge {
+  display: inline-block;
+  margin: var(--space-1) var(--space-1) 0 0;
+  padding: 0 var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+}

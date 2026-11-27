@@ -1,46 +1,99 @@
 .shell {
-  display: grid;
-  grid-template-columns: 14rem 1fr;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
+}
+
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-wood);
+  color: var(--color-on-wood);
+}
+
+.menuButton {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 1.5rem;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.search {
+  justify-self: end;
+  width: min(18rem, 100%);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 15%);
+  color: inherit;
+  font: inherit;
+}
+
+.search::placeholder {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  width: 13rem;
   padding: var(--space-3);
-  background: var(--color-wood);
+  background: var(--color-panel);
   color: var(--color-on-wood);
 }
 
-.brand {
-  margin-bottom: var(--space-3);
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  color: var(--color-brass);
-}
-
 .navButton {
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius);
+  border-color: transparent;
   background: transparent;
   color: inherit;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
-.navButton:hover {
-  background: rgb(255 255 255 / 10%);
+.navButton:hover:enabled {
+  background: rgb(255 255 255 / 12%);
 }
 
-.navButton[aria-current="page"] {
-  background: var(--color-brass);
-  color: var(--color-on-brass);
+.navButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.navButton[aria-current="page"],
+.navButton[aria-current="page"]:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.navEnd {
+  margin-top: auto;
+}
+
+.topbar :focus-visible,
+.nav :focus-visible {
+  outline-color: var(--color-on-wood);
 }
 
 .main {
+  flex: 1;
   overflow: auto;
   padding: var(--space-4);
 }
