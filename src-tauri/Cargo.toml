@@ -1,6 +1,6 @@
 [package]
 name = "papyrus"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop e-book reader and library"
 license = "MIT"
 edition = "2024"
@@ -13,7 +13,17 @@ name = "papyrus_lib"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+blake3 = "1.8.8"
+notify = "9.0.0"
+notify-debouncer-full = "0.8.0"
+percent-encoding = "2.3.2"
+roxmltree = "0.21.2"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0.229", features = ["derive"] }
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2.8.4"
+walkdir = "2.5.1"
+zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
 
 [profile.release]
 codegen-units = 1
@@ -21,3 +31,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
