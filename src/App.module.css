@@ -1,0 +1,46 @@
+.shell {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  height: 100vh;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-wood);
+  color: var(--color-on-wood);
+}
+
+.brand {
+  margin-bottom: var(--space-3);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--color-brass);
+}
+
+.navButton {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.navButton:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.navButton[aria-current="page"] {
+  background: var(--color-brass);
+  color: var(--color-on-brass);
+}
+
+.main {
+  overflow: auto;
+  padding: var(--space-4);
+}

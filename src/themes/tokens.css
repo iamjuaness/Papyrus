@@ -1,0 +1,50 @@
+:root {
+  --font-display: "Cinzel", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-body: "Segoe UI", system-ui, sans-serif;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 2rem;
+  --radius: 6px;
+
+  /* Sala de día */
+  --color-bg: #f3ead9;
+  --color-surface: #fbf6ea;
+  --color-ink: #2b2118;
+  --color-ink-muted: #5e4d3a;
+  --color-wood: #4a2f1c;
+  --color-on-wood: #f5e9d0;
+  --color-brass: #c9a46a;
+  --color-on-brass: #1b130d;
+  color-scheme: light;
+}
+
+:root[data-theme="night"] {
+  --color-bg: #1b130d;
+  --color-surface: #261b12;
+  --color-ink: #eadfc8;
+  --color-ink-muted: #b9a88a;
+  --color-wood: #2e1d11;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+h1 {
+  font-family: var(--font-display);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brass);
+  outline-offset: 2px;
+}
