@@ -216,10 +216,10 @@ Cada fase termina con la app funcionando, un tag y un GitHub Release.
 - Cada release actualiza `CHANGELOG.md`.
 
 ### v0.1.0 — Cimientos
-- [ ] Repositorio, `.gitignore`, `README.md`, `LICENSE`, `CHANGELOG.md`
-- [ ] Proyecto Tauri 2 con React y TypeScript
-- [ ] Variables de diseño y estructura de pantallas
-- [ ] Lint, formato, pruebas y CI en `windows-latest`
+- [x] Repositorio, `.gitignore`, `README.md`, `LICENSE`, `CHANGELOG.md`
+- [x] Proyecto Tauri 2 con React y TypeScript
+- [x] Variables de diseño y estructura de pantallas
+- [x] Lint, formato, pruebas y CI en `windows-latest`
 
 **Listo cuando:** la ventana abre y la CI genera un instalador.
 
