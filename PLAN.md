@@ -8,7 +8,7 @@ Tres promesas, en orden de prioridad:
 
 1. **Leer cómodo**: papel cálido, buena tipografía y nada que distraiga.
 2. **Biblioteca viva**: eliges una carpeta y los libros aparecen solos, ordenados por autor y saga.
-3. **Sentirse en una biblioteca real**: madera, estanterías, lomos y luz de lámpara.
+3. **Sentirse en una biblioteca real**: madera, estanterías, lomos y luz cálida.
 
 Principios: funciona sin internet, nunca borra tus archivos, solo los modifica cuando tú editas sus metadatos, no envía datos a ningún servidor y no abre libros con DRM.
 
@@ -43,6 +43,7 @@ Principios: funciona sin internet, nunca borra tus archivos, solo los modifica c
 - **Sagas**: orden numérico (admite 2.5), huecos visibles ("te falta el tomo 3") y progreso total.
 - Origen de la saga, por prioridad: edición manual, `metadata.opf`, metadatos del libro (`calibre:series`, `belongs-to-collection`), estructura de carpetas (`Autor/Saga/01 - Título`).
 - Nombre de autor ordenable ("García Márquez, Gabriel") y fusión de variantes.
+- Favoritos con un clic.
 - Colecciones manuales y estanterías inteligentes (por reglas).
 - Búsqueda instantánea y filtros combinables.
 - Edición de metadatos y portada, individual o en lote, **guardada dentro del archivo del libro** para que otras apps vean los cambios.
@@ -118,16 +119,50 @@ Se descarta la "lectura biónica": la prueba que encontramos no muestra mejora d
 
 ### 3.6 Estilo "biblioteca real"
 
-- Madera de nogal, detalles de latón, papel envejecido y luz cálida.
-- Tipografía de rótulos clásica (Cinzel).
-- **Libros en 3D**: cada uno con portada, lomo, canto de páginas, grosor según extensión y sombra sobre el estante. Se hacen con transformaciones CSS 3D, sin motor 3D.
-- Tres vistas: **Estantería** (libros 3D ligeramente girados, portada visible), **Lomos** (libros 3D de canto, color tomado de la portada) y **Catálogo** (tabla densa).
-- Placas de latón para separar autores y sagas.
-- Al pasar el ratón el libro asoma y gira; al elegirlo sale del estante y se abre.
+Diseño de referencia:
+
+![Referencia visual de la biblioteca](docs/diseno/referencia-biblioteca.webp)
+
+La imagen marca la dirección visual; no es una plantilla exacta.
+
+#### Escena
+
+- Mueble de madera clara (roble) con estantes, centrado y apoyado sobre una mesa de madera.
+- Fondo de sala acogedora, desenfocado: ventana con luz natural, planta, sillón con manta y taza.
+- Tema "sala de día" como en la imagen; "sala nocturna" es la misma sala a la luz de una lámpara.
+- Fondo y texturas son imágenes estáticas, con licencia CC0 o propias.
+- Acento naranja para la sección activa y las barras de progreso.
+
+#### Libros
+
+- **Libros en 3D**: portada, lomo, canto de páginas y sombra sobre el estante. Se hacen con transformaciones CSS 3D, sin motor 3D.
+- Vistos de lomo: alturas variadas, grosor según extensión, algunos inclinados.
+- Encuadernaciones de cuero y tela, con bandas, letras doradas y título vertical. El color sale de la portada.
+- Al pasar el ratón el libro asoma. Al elegirlo sale del estante, se inclina y muestra la portada; un segundo clic lo abre.
 - Libro sin portada: encuadernación generada con título y autor.
-- Texturas y sonidos con licencia CC0 o propios.
-- Tema claro ("sala de día") y oscuro ("sala nocturna").
+
+#### Distribución de la pantalla
+
+| Zona | Contenido |
+|---|---|
+| Barra superior | Menú, título "Mi biblioteca" y buscador redondeado |
+| Panel izquierdo translúcido | Biblioteca, Categorías, Autores, Favoritos y Ajustes |
+| Centro | Estantería |
+| Bajo la estantería | Barra de progreso del libro seleccionado ("Progreso: 65 %") |
+| Esquina inferior derecha | Botón "Modo lector" con miniatura: continúa el último libro |
+
+Cambios respecto a la imagen:
+
+- Sin barra inferior: repite la navegación del panel izquierdo y ocupa altura en un monitor.
+- Sin avatar de perfil: Papyrus no tiene cuentas.
+- Todos los textos en español.
+
+#### Vistas
+
+- **Estantería** (principal, la de la referencia), **Portadas** (libros 3D girados, portada visible) y **Catálogo** (tabla densa).
+- Placas discretas en el estante para separar autores y sagas.
 - La decoración nunca reduce contraste ni legibilidad; Catálogo sirve como vista sin adornos.
+- Sonidos con licencia CC0 o propios.
 
 ## 4. Formatos
 
@@ -199,6 +234,7 @@ Un libro es contenido no confiable. `foliate-js` exige una Content Security Poli
 | Soporte PDF experimental en `foliate-js` | Usar PDF.js directamente |
 | Windows SmartScreen avisa con instaladores sin firma | Documentarlo; valorar certificado en 1.0 |
 | Efectos visuales lentos | Texturas estáticas, 3D solo en libros visibles y medición en cada fase |
+| La referencia es fotorrealista; CSS 3D no la iguala por completo | Texturas de calidad, luces y sombras prediseñadas; prototipo de la estantería antes de completar la 0.6 |
 | Hoja real: `foliate-js` pinta el texto en un `iframe`, que no se puede curvar directamente | Prototipo en 0.3; si no queda fluido, giro 3D de la hoja con sombra en lugar de curvatura |
 | Escribir metadatos puede dañar un libro | Copia de seguridad, validación, reemplazo atómico y pruebas con libros de varios orígenes |
 
@@ -224,11 +260,12 @@ Cada fase termina con la app funcionando, un tag y un GitHub Release.
 **Listo cuando:** la ventana abre y la CI genera un instalador.
 
 ### v0.2.0 — La biblioteca se llena
-- [ ] Elegir carpetas
-- [ ] Base de datos y migraciones
-- [ ] Escaneo, vigilancia, hash y estados "no disponible"
-- [ ] Metadatos y portadas de EPUB
-- [ ] Cuadrícula de portadas
+- [x] Elegir carpetas
+- [x] Base de datos y migraciones
+- [x] Escaneo, vigilancia, hash y estados "no disponible"
+- [x] Metadatos y portadas de EPUB
+- [x] Cuadrícula de portadas
+- [x] Distribución y colores del diseño de referencia (barra superior, panel izquierdo, roble y naranja)
 
 **Listo cuando:** un EPUB copiado a la carpeta aparece solo, y moverlo no lo duplica.
 
@@ -250,7 +287,7 @@ Cada fase termina con la app funcionando, un tag y un GitHub Release.
 **Listo cuando:** todos los ajustes se aplican sin perder la posición y la hoja se puede arrastrar con fluidez.
 
 ### v0.5.0 — Orden en las estanterías
-- [ ] Autores, sagas, colecciones, etiquetas y estados
+- [ ] Autores, sagas, colecciones, etiquetas, estados y favoritos
 - [ ] Búsqueda y filtros
 - [ ] Edición de metadatos y fusión de autores
 - [ ] Escritura segura en EPUB, con copia de seguridad y restauración
@@ -258,12 +295,14 @@ Cada fase termina con la app funcionando, un tag y un GitHub Release.
 **Listo cuando:** las sagas salen en orden con huecos señalados, y un autor o género editado se ve al importar el EPUB en Calibre.
 
 ### v0.6.0 — La gran sala
-- [ ] Vistas Estantería, Lomos y Catálogo
+- [ ] Vistas Estantería, Portadas y Catálogo
+- [ ] Escena de la referencia: mueble, mesa y fondo de sala, de día y de noche
 - [ ] Libros en 3D con portada, lomo, canto y sombra
 - [ ] Texturas, luz, animaciones y encuadernaciones generadas
+- [ ] Selección que saca el libro del estante, barra de progreso y botón "Modo lector"
 - [ ] Virtualización y accesibilidad
 
-**Listo cuando:** 5.000 libros se recorren con fluidez y todo funciona con teclado.
+**Listo cuando:** la estantería se reconoce en la referencia, 5.000 libros se recorren con fluidez y todo funciona con teclado.
 
 ### v0.7.0 — Todos los formatos
 - [ ] PDF, MOBI, AZW3, FB2, CBZ, TXT y Markdown
