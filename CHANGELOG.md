@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.7.0] - 2026-11-27
+
+### Añadido
+- PDF, MOBI, AZW3, FB2 (también en ZIP), CBZ, TXT y Markdown, con progreso guardado. Los PDF toman el color del papel; con papeles oscuros se ven en negativo.
+- Edición de metadatos dentro de PDF, FB2 y CBZ, que Calibre lee. En MOBI, AZW3, TXT y Markdown la edición se queda en Papyrus, y la app lo avisa.
+- Filtros por saga y autor, y orden por saga: los tomos que faltan se ven como huecos en el estante.
+- Al pasar el ratón por un libro aparece su título, autor y saga.
+- Placa de latón en lo alto de la estantería con el número de libros ("12 de 5.000 libros" al filtrar).
+- Columna Formato en el Catálogo.
+
+### Cambiado
+- El panel de secciones se sustituye por filtros sobre un cristal translúcido junto a la estantería. Autores y colecciones se gestionan en Ajustes.
+- Lomos de cuero con tejuelo, de tela con etiqueta de papel o de bolsillo; el título se ajusta al lomo.
+- El último libro de una fila se apoya en su vecino, y al final de la biblioteca los últimos se tumban en una pila.
+- Las placas de autor y saga son etiquetas de latón en el canto del estante.
+- Portadas muestra libros con volumen, con el canto de las páginas.
+- Hoja real: el libro se ve abierto, con lomo y cantos de páginas, y la hoja que pasa muestra en su reverso la página siguiente.
+
+### Corregido
+- Un libro sacado del estante ya no impide elegir los que quedan detrás.
+- La calidez y el grano se mezclaban solo entre sí y no con la página.
+
 ## [0.6.0] - 2026-11-27
 
 ### Añadido

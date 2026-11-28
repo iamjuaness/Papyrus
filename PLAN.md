@@ -146,7 +146,7 @@ La imagen marca la dirección visual; no es una plantilla exacta.
 | Zona | Contenido |
 |---|---|
 | Barra superior | Menú, título "Mi biblioteca" y buscador redondeado |
-| Panel izquierdo translúcido | Biblioteca, Categorías, Autores, Favoritos y Ajustes |
+| Panel izquierdo translúcido | Vista, orden y filtros: saga, autor, categoría, colección, estado y favoritos (desde 0.7; Ajustes pasa a la barra superior) |
 | Centro | Estantería |
 | Bajo la estantería | Barra de progreso del libro seleccionado ("Progreso: 65 %") |
 | Esquina inferior derecha | Botón "Modo lector" con miniatura: continúa el último libro |
@@ -313,9 +313,14 @@ Resultado: con 5.000 libros, la estantería se recorre a 45 de 48 fotogramas por
 **Listo cuando:** la estantería se reconoce en la referencia, 5.000 libros se recorren con fluidez y todo funciona con teclado.
 
 ### v0.7.0 — Todos los formatos
-- [ ] PDF, MOBI, AZW3, FB2, CBZ, TXT y Markdown
-- [ ] Tinte de papel en PDF
-- [ ] Escritura de metadatos en PDF, CBZ y FB2
+- [x] PDF, MOBI, AZW3, FB2, CBZ, TXT y Markdown
+- [x] Tinte de papel en PDF
+- [x] Escritura de metadatos en PDF, CBZ y FB2
+- [x] Ajustes pedidos tras la 0.6: lomos legibles, libros apoyados o tumbados, filtros en lugar del panel de secciones, sagas con sus huecos en el estante, selección que no tapa, Portadas en 3D y Hoja real como en un libro encuadernado
+
+Resultado: cada formato se importa, se abre y guarda el progreso. PDF y cómics usan el visor de foliate-js (PDF.js para PDF); texto y Markdown se convierten a FB2 al abrirlos. Calibre (`ebook-meta`) lee los metadatos escritos en PDF (Info y XMP, con la saga en el formato de Calibre e ISBN), FB2 y CBZ; en CBZ van en `ComicInfo.xml` y, para Calibre, en el comentario del ZIP (ComicBookInfo). El PDF cambia con una actualización incremental: los bytes originales quedan delante, intactos. MOBI, AZW3, TXT y Markdown guardan la edición solo en Papyrus, que lo avisa; volver al original toma otra vez los datos del archivo.
+
+En la estantería, el último libro de cada fila se apoya en su vecino (gira sobre su esquina inferior izquierda) y, al final de la biblioteca, los últimos libros se tumban en una pila con el título legible. Las placas de autor y saga son etiquetas de latón en el canto del estante. Con 5.000 libros, 58 fps a 600 px/s y 39 fps a 2.000 px/s (pantalla de 60 Hz). En el lector, la doble página tiene lomo y cantos que crecen con lo leído; al pasar, el reverso de la hoja muestra la página siguiente. Pendiente: portada de los PDF (hoy encuadernación generada), Hoja real con papel liso en PDF y cómics, y MOBI sin probar con un libro real.
 
 **Listo cuando:** cada formato importa, abre y guarda progreso, y los metadatos escritos se leen en otra app.
 
