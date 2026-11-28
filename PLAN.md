@@ -281,10 +281,12 @@ Resultado del prototipo: la hoja gira sobre el lomo en 3D y se oscurece al levan
 **Listo cuando:** se lee un libro completo, se reanuda en el mismo punto y el EPUB malicioso no ejecuta nada.
 
 ### v0.4.0 — Papel y confort
-- [ ] Papeles, grano, calidez, atenuación y tema automático
-- [ ] Tipografías, ajustes y perfiles
-- [ ] Modo inmersivo y tiempo restante
-- [ ] Animaciones de página: Hoja real, Deslizar, Fundido y Ninguna
+- [x] Papeles, grano, calidez, atenuación y tema automático
+- [x] Tipografías, ajustes y perfiles
+- [x] Modo inmersivo y tiempo restante
+- [x] Animaciones de página: Hoja real, Deslizar, Fundido y Ninguna
+
+Resultado: la hoja se dobla siguiendo la esquina, muestra el reverso y proyecta sombra; se arrastra desde los bordes y se completa o cancela al soltar. El pliegue es recto con sombreado (el texto vive en un iframe que no se puede curvar). Pendiente: sonido de papel, sombra de lomo en dos páginas y la hoja real en libros de derecha a izquierda.
 
 **Listo cuando:** todos los ajustes se aplican sin perder la posición y la hoja se puede arrastrar con fluidez.
 

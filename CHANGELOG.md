@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0] - 2026-11-27
+
+### Añadido
+- Panel de lectura "Aa": papeles (blanco hueso, crema, sepia, gris, noche cálida, negro OLED), grano, calidez y atenuación.
+- Tipografías libres: Literata, EB Garamond, Crimson Pro, Atkinson Hyperlegible y OpenDyslexic.
+- Tamaño, interlineado, márgenes, ancho de línea, justificación y guionado; los cambios no pierden la posición.
+- Perfiles de lectura guardados.
+- Modo inmersivo a pantalla completa (F11).
+- Tiempo para terminar el capítulo y el libro, aprendido de tu velocidad.
+- Tema "Según la hora": sala de día de 7:00 a 20:00.
+- Hoja real que se dobla y se puede arrastrar desde el borde; animación Fundido y velocidad ajustable.
+
+### Cambiado
+- Pulsar durante una animación termina la animación y pasa de página al momento.
+- Con "reducir movimiento" de Windows las animaciones empiezan desactivadas.
+
 ## [0.3.0] - 2026-11-27
 
 ### Añadido
