@@ -29,6 +29,27 @@ const SAVE_DELAY_MS = 800;
 
 type Panel = "toc" | "settings" | null;
 
+/** foliate-js tells formats apart by name; text and Markdown arrive converted to FB2. */
+const fileName = (format: string) =>
+  format === "txt" || format === "md" ? "libro.fb2" : `libro.${format}`;
+
+/** Page edges on each side of the open book: read pages on the left, the rest on the right. */
+function stacks(fraction: number) {
+  const edge = (side: -1 | 1, share: number) => {
+    const count = Math.round(2 + share * 7);
+    return Array.from({ length: count }, (_, i) => {
+      const k = i + 1;
+      const color = k % 2 ? "#e9e1cf" : "#c7bca4";
+      return `${side * k * 1.3}px ${k * 0.6}px 0 ${color}`;
+    }).concat(`${side * (count * 1.3 + 4)}px ${count * 0.6 + 2}px 0 #4a2c1c`);
+  };
+  return [
+    ...edge(-1, fraction),
+    ...edge(1, 1 - fraction),
+    "0 16px 32px rgb(0 0 0 / 35%)",
+  ].join(",");
+}
+
 async function fullscreen(on: boolean) {
   try {
     await getCurrentWindow().setFullscreen(on);
@@ -61,6 +82,7 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
   const [prefs, setPrefs] = useState(loadPrefs);
   const [pace, setPace] = useState(loadPace);
   const [immersive, setImmersive] = useState(false);
+  const [spine, setSpine] = useState<number | null>(null);
   const current = useRef({ prefs, theme, panel, immersive });
 
   /** Runs page turns one after another, never two at once. */
@@ -157,10 +179,13 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
 
     const reader = createView();
     view.current = reader;
-    if (page.current) leaf.current = new Leaf(page.current, () => view.current);
+    const turner = page.current ? new Leaf(page.current, () => view.current) : null;
+    leaf.current = turner;
     reader.addEventListener("relocate", (event) => {
       const detail = (event as CustomEvent<Location>).detail;
       setLocation(detail);
+      turner?.prepare();
+      setSpine(turner?.spine() ?? null);
       pending = detail;
       window.clearTimeout(timer);
       timer = window.setTimeout(flush, SAVE_DELAY_MS);
@@ -184,6 +209,7 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
     reader.addEventListener("load", (event) => {
       const { doc } = (event as CustomEvent<{ doc: Document }>).detail;
       doc.addEventListener("keydown", onKey);
+      turner?.prepare();
     });
     // Links to the web stay closed: the reader never leaves the app.
     reader.addEventListener("external-link", (event) => event.preventDefault());
@@ -192,9 +218,7 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
     (async () => {
       const [bytes, saved] = await Promise.all([openBook(book.id), getProgress(book.id)]);
       if (cancelled) return;
-      await reader.open(
-        new File([bytes], "libro.epub", { type: "application/epub+zip" }),
-      );
+      await reader.open(new File([bytes], fileName(book.format)));
       if (cancelled) return;
       applyPrefs(reader, current.current.prefs, current.current.theme);
       setToc(reader.book.toc ?? []);
@@ -206,7 +230,14 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
     });
 
     window.addEventListener("keydown", onKey);
+    // A new size lays the chapter out again, so the copies used to turn pages are stale.
+    const resized = new ResizeObserver(() => {
+      turner?.invalidate();
+      setSpine(turner?.spine() ?? null);
+    });
+    if (page.current) resized.observe(page.current);
     return () => {
+      resized.disconnect();
       cancelled = true;
       window.removeEventListener("keydown", onKey);
       flush();
@@ -216,7 +247,7 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
       leaf.current = null;
       view.current = null;
     };
-  }, [book.id, onKey]);
+  }, [book.id, book.format, onKey]);
 
   useEffect(() => {
     current.current = { prefs, theme, panel, immersive };
@@ -225,6 +256,7 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
   useEffect(() => {
     savePrefs(prefs);
     if (view.current?.renderer) applyPrefs(view.current, prefs, theme);
+    leaf.current?.invalidate();
   }, [prefs, theme]);
 
   useEffect(() => {
@@ -240,7 +272,12 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
     "--grain": prefs.grain / 100,
     "--warmth": prefs.warmth / 100,
     "--dim": prefs.dim / 100,
+    "--spine": spine === null ? undefined : `${spine}px`,
+    boxShadow: stacks(location?.fraction ?? 0),
   } as CSSProperties;
+  // Scanned pages and comics are images: dark papers turn them negative, light ones tint them.
+  const fixed = book.format === "pdf" || book.format === "cbz";
+  const dark = paper === "#000000" || paper === "#29231e";
   const left = location?.time;
   const perUnit = minutesPerUnit(pace);
   const paginated = prefs.flow === "paginated";
@@ -301,9 +338,18 @@ export function ReaderScreen({ book, theme, onClose }: Props) {
         >
           ‹
         </button>
-        <div className={styles.page} ref={page} style={pageStyle}>
+        <div
+          className={styles.page}
+          ref={page}
+          style={pageStyle}
+          data-spread={spine !== null || undefined}
+          data-tint={book.format === "pdf" ? (dark ? "dark" : "light") : undefined}
+          data-fixed={fixed || undefined}
+        >
           <div className={styles.sheet} ref={sheet} />
           <div className={styles.comfort} aria-hidden="true">
+            <div className={styles.gutter} />
+            <div className={styles.tint} />
             <div className={styles.grain} />
             <div className={styles.warmth} />
             <div className={styles.dim} />

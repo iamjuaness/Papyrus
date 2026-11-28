@@ -75,6 +75,27 @@ export function reach(width: number, height: number, corner: Point, hand: Point)
   return within(near, { x: 0, y: height - corner.y }, Math.hypot(width, height));
 }
 
+/**
+ * The transform that shows the next page on the back of a turning leaf: the page is mirrored
+ * across the spine at `spine`, then across the fold. Two mirrors make a rotation, so the text
+ * on the back reads the right way round. Returns the CSS `matrix()` values.
+ */
+export function backTransform(spine: number, mid: Point, normal: Point) {
+  const { x: nx, y: ny } = normal;
+  // Mirror across the fold: A = I - 2nnᵀ, t = 2(m·n)n.
+  const a = [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny];
+  const k = 2 * (mid.x * nx + mid.y * ny);
+  // Mirror across the spine first: x → 2s − x.
+  return [
+    -a[0],
+    -a[2],
+    a[1],
+    a[3],
+    a[0] * 2 * spine + k * nx,
+    a[2] * 2 * spine + k * ny,
+  ] as const;
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 const BASE_MS = 650;
 
@@ -88,78 +109,139 @@ const svg = <K extends keyof SVGElementTagNameMap>(
   return element;
 };
 
+const div = (className: string) => {
+  const element = document.createElement("div");
+  element.className = className;
+  return element;
+};
+
 const points = (polygon: Point[]) => polygon.map(({ x, y }) => `${x},${y}`).join(" ");
+const path = (...polygons: Point[][]) =>
+  polygons
+    .filter((p) => p.length > 2)
+    .map((p) => `M${p.map(({ x, y }) => `${x} ${y}`).join("L")}Z`)
+    .join("");
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
+/** A paginated chapter on screen: the iframe foliate-js draws it in and its scroll window. */
+type Frame = { doc: Document; iframe: HTMLIFrameElement; container: HTMLElement };
+
+type Renderer = HTMLElement & { getContents?: () => { doc: Document }[] };
+
+/** Where the page that turns lies, in page pixels, and how it maps to its own coordinates. */
+type LeafPlace = {
+  /** Width of the leaf, from the spine (local x = 0) to its free edge. */
+  width: number;
+  height: number;
+  toPage: (p: Point) => Point;
+  toLocal: (p: Point) => Point;
+  /** The half of the spread the leaf does not cover, or nothing for a single page. */
+  rest: Point[];
+};
+
 /**
- * "Hoja real": the page folds along a line that follows the corner, shows its blank back and
- * casts a shadow on the paper beneath. Book text lives in an iframe that cannot be bent, so
- * the flat part is the real page clipped to shape and the back is drawn on top in SVG.
- * Under the page there is plain paper until the next page appears.
+ * "Hoja real". The book lies open; the page lifts at its corner, curls over the spine and
+ * shows the next page on its back, as paper does. Book text lives in an iframe that cannot
+ * be bent, so the turn uses copies of the chapter: the reader moves to the next page at once,
+ * a copy of the old page stays on top, clipped to the part not yet lifted, and a second copy
+ * shows the new page on the back of the leaf. Fixed layouts (PDF, comics) have no copy; their
+ * page folds over plain paper.
  */
 export class Leaf {
   #page: HTMLElement;
-  #sheet: () => HTMLElement | null;
-  #layer = svg("svg", { class: "leaf", "aria-hidden": "true" });
+  #view: () => (HTMLElement & { renderer?: Renderer }) | null;
+  // The old page on top, and the back of the leaf.
+  #old = div("leaf-old");
+  #oldBox = div("leaf-box");
+  #oldFrame = document.createElement("iframe");
+  #backOuter = div("leaf-back-layer");
+  #back = div("leaf-back-page");
+  #backBox = div("leaf-box");
+  #backFrame = document.createElement("iframe");
+  #under = svg("svg", { class: "leaf leaf-under", "aria-hidden": "true" });
+  #over = svg("svg", { class: "leaf", "aria-hidden": "true" });
   #shadow = svg("polygon", { fill: "url(#leaf-shadow)" });
-  #back = svg("polygon", { class: "leaf-back" });
+  #curl = svg("polygon", { fill: "url(#leaf-curl)" });
+  #paper = svg("polygon", { class: "leaf-back" });
   #light = svg("polygon", { fill: "url(#leaf-light)" });
-  #shadowGradient = svg("linearGradient", {
-    id: "leaf-shadow",
-    gradientUnits: "userSpaceOnUse",
-  });
-  #lightGradient = svg("linearGradient", {
-    id: "leaf-light",
-    gradientUnits: "userSpaceOnUse",
-  });
+  #gradients: Record<"shadow" | "curl" | "light", SVGLinearGradientElement>;
+  /** What the copies hold: the chapter document, as it was laid out. */
+  #copy: { key: string; doc: Document } | null = null;
+  #backDoc: Document | null = null;
+  #version = 0;
+  #timer = 0;
   #hurry = false;
   speed = 1;
 
-  constructor(page: HTMLElement, sheet: () => HTMLElement | null) {
+  constructor(
+    page: HTMLElement,
+    view: () => (HTMLElement & { renderer?: Renderer }) | null,
+  ) {
     this.#page = page;
-    this.#sheet = sheet;
-    const stops = (gradient: SVGElement, list: [string, string][]) => {
-      for (const [offset, color] of list) {
-        gradient.append(svg("stop", { offset, "stop-color": color }));
-      }
+    this.#view = view;
+    for (const frame of [this.#oldFrame, this.#backFrame]) {
+      // A copy never runs scripts; the CSP blocks them as well.
+      frame.setAttribute("sandbox", "allow-same-origin");
+      frame.setAttribute("tabindex", "-1");
+      frame.setAttribute("aria-hidden", "true");
+    }
+    this.#oldBox.append(this.#oldFrame);
+    this.#old.append(this.#oldBox);
+    this.#backBox.append(this.#backFrame);
+    this.#back.append(this.#backBox);
+    this.#backOuter.append(this.#back);
+
+    const gradient = (id: string, stops: [string, string][]) => {
+      const element = svg("linearGradient", { id, gradientUnits: "userSpaceOnUse" });
+      for (const [offset, color] of stops)
+        element.append(svg("stop", { offset, "stop-color": color }));
+      return element;
     };
-    stops(this.#shadowGradient, [
-      ["0", "rgb(0 0 0 / 40%)"],
-      ["1", "rgb(0 0 0 / 0%)"],
-    ]);
-    stops(this.#lightGradient, [
-      ["0", "rgb(0 0 0 / 22%)"],
-      ["0.18", "rgb(255 255 255 / 20%)"],
-      ["1", "rgb(0 0 0 / 10%)"],
-    ]);
-    const drop = svg("filter", {
-      id: "leaf-drop",
-      x: "-50%",
-      y: "-50%",
-      width: "200%",
-      height: "200%",
-    });
-    drop.append(
-      svg("feDropShadow", {
-        dx: "0",
-        dy: "0",
-        stdDeviation: "6",
-        "flood-opacity": "0.35",
-      }),
-    );
+    this.#gradients = {
+      shadow: gradient("leaf-shadow", [
+        ["0", "rgb(0 0 0 / 42%)"],
+        ["1", "rgb(0 0 0 / 0%)"],
+      ]),
+      // The flat page darkens where it starts to curl up.
+      curl: gradient("leaf-curl", [
+        ["0", "rgb(0 0 0 / 16%)"],
+        ["1", "rgb(0 0 0 / 0%)"],
+      ]),
+      // The back of the leaf: dark in the fold, a bright ridge, then evenly lit.
+      light: gradient("leaf-light", [
+        ["0", "rgb(0 0 0 / 30%)"],
+        ["0.1", "rgb(255 255 255 / 24%)"],
+        ["0.35", "rgb(255 255 255 / 6%)"],
+        ["1", "rgb(0 0 0 / 10%)"],
+      ]),
+    };
     const defs = svg("defs");
-    defs.append(this.#shadowGradient, this.#lightGradient, drop);
-    const flap = svg("g", { filter: "url(#leaf-drop)" });
-    flap.append(this.#back, this.#light);
-    this.#layer.append(defs, this.#shadow, flap);
-    this.#layer.style.display = "none";
-    page.append(this.#layer);
+    defs.append(...Object.values(this.#gradients));
+    this.#under.append(defs, this.#shadow, this.#curl);
+    this.#over.append(this.#paper, this.#light);
+    page.append(this.#old, this.#under, this.#backOuter, this.#over);
+    this.#hide();
   }
 
-  get #size() {
-    const { width, height } = this.#page.getBoundingClientRect();
-    return { width, height };
+  /** The layout or the styles changed: the copies must be taken again. */
+  invalidate() {
+    this.#version++;
+    this.prepare();
+  }
+
+  /** Takes copies of the chapter on screen once the reader stops turning. */
+  prepare() {
+    window.clearTimeout(this.#timer);
+    this.#timer = window.setTimeout(() => void this.#takeCopies(), 250);
+  }
+
+  /** Where the spine of an open spread lies across the page, or `null` for one page. */
+  spine(): number | null {
+    const frame = this.#frame();
+    if (!frame) return null;
+    const { spread, spine } = this.#geometry(frame);
+    return spread ? spine : null;
   }
 
   /** Finishes the running animation at once, so a new turn never waits. */
@@ -167,37 +249,224 @@ export class Leaf {
     this.#hurry = true;
   }
 
-  draw(corner: Point, hand: Point) {
-    const { width, height } = this.#size;
-    const f = fold(width, height, corner, reach(width, height, corner, hand));
-    const sheet = this.#sheet();
-    if (sheet) {
-      sheet.style.clipPath = f.front.length
-        ? `polygon(${f.front.map(({ x, y }) => `${x}px ${y}px`).join(",")})`
-        : "polygon(0 0, 0 0, 0 0)";
+  #frame(): Frame | null {
+    const renderer = this.#view()?.renderer;
+    if (renderer?.localName !== "foliate-paginator") return null;
+    if (renderer.getAttribute("flow") === "scrolled") return null;
+    const doc = renderer.getContents?.()[0]?.doc;
+    const iframe = doc?.defaultView?.frameElement;
+    const container = iframe?.parentElement?.parentElement;
+    if (!doc || !(iframe instanceof HTMLIFrameElement) || !container) return null;
+    return { doc, iframe, container };
+  }
+
+  #key({ doc, iframe, container }: Frame) {
+    const { width, height } = iframe.getBoundingClientRect();
+    return `${doc.URL}|${width}|${height}|${container.clientWidth}|${this.#version}`;
+  }
+
+  async #load(frame: HTMLIFrameElement, doc: Document) {
+    const loaded = new Promise<boolean>((resolve) => {
+      const timer = window.setTimeout(() => resolve(false), 2000);
+      frame.addEventListener(
+        "load",
+        () => {
+          window.clearTimeout(timer);
+          resolve(true);
+        },
+        { once: true },
+      );
+    });
+    frame.srcdoc = `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
+    if (!(await loaded)) return false;
+    await frame.contentDocument?.fonts.ready;
+    return true;
+  }
+
+  async #takeCopies() {
+    const frame = this.#frame();
+    if (!frame || this.#busy) return;
+    const key = this.#key(frame);
+    if (this.#copy?.key === key) return;
+    this.#copy = null;
+    const [a, b] = await Promise.all([
+      this.#load(this.#oldFrame, frame.doc),
+      this.#load(this.#backFrame, frame.doc),
+    ]);
+    // The reader may have moved on while the copies loaded.
+    if (a && b && this.#frame()?.doc === frame.doc && this.#key(frame) === key) {
+      this.#copy = { key, doc: frame.doc };
+      this.#backDoc = frame.doc;
     }
-    this.#shadow.setAttribute("points", points(f.lifted));
-    this.#back.setAttribute("points", points(f.back));
-    this.#light.setAttribute("points", points(f.back));
-    const line = (gradient: SVGElement, length: number) => {
-      gradient.setAttribute("x1", `${f.mid.x}`);
-      gradient.setAttribute("y1", `${f.mid.y}`);
-      gradient.setAttribute("x2", `${f.mid.x + f.normal.x * length}`);
-      gradient.setAttribute("y2", `${f.mid.y + f.normal.y * length}`);
+  }
+
+  #busy = false;
+
+  /** Page, scroll window and spine, in page pixels. */
+  #geometry(frame: Frame) {
+    const page = this.#page.getBoundingClientRect();
+    const box = frame.container.getBoundingClientRect();
+    const columns = parseFloat(
+      frame.doc.documentElement.style.getPropertyValue("column-width"),
+    );
+    const spread = columns > 0 && box.width > columns * 1.5;
+    return {
+      page,
+      box,
+      spread,
+      spine: spread ? box.left + box.width / 2 - page.left : 0,
     };
-    line(this.#shadowGradient, Math.min(f.depth, 90) + 1);
-    line(this.#lightGradient, -f.depth - 1);
-    this.#layer.style.display = "";
   }
 
-  reset() {
-    const sheet = this.#sheet();
+  /** Puts a copy where the real chapter is, showing the same page. */
+  #place(box: HTMLElement, copy: HTMLIFrameElement, frame: Frame) {
+    const page = this.#page.getBoundingClientRect();
+    const window_ = frame.container.getBoundingClientRect();
+    const text = frame.iframe.getBoundingClientRect();
+    Object.assign(box.style, {
+      left: `${window_.left - page.left}px`,
+      top: `${window_.top - page.top}px`,
+      width: `${window_.width}px`,
+      height: `${window_.height}px`,
+    });
+    Object.assign(copy.style, {
+      left: `${text.left - window_.left}px`,
+      top: `${text.top - window_.top}px`,
+      width: `${text.width}px`,
+      height: `${text.height}px`,
+    });
+  }
+
+  #leaf(width: number, height: number, spine: number, spread: boolean, forward: boolean) {
+    if (spread && !forward) {
+      // The left page, mirrored so its spine is at local x = 0.
+      const mirror = (p: Point) => ({ x: spine - p.x, y: p.y });
+      return {
+        width: spine,
+        height,
+        toPage: mirror,
+        toLocal: mirror,
+        rest: [
+          { x: spine, y: 0 },
+          { x: width, y: 0 },
+          { x: width, y: height },
+          { x: spine, y: height },
+        ],
+      } satisfies LeafPlace;
+    }
+    return {
+      width: width - spine,
+      height,
+      toPage: (p: Point) => ({ x: p.x + spine, y: p.y }),
+      toLocal: (p: Point) => ({ x: p.x - spine, y: p.y }),
+      rest: spread
+        ? [
+            { x: 0, y: 0 },
+            { x: spine, y: 0 },
+            { x: spine, y: height },
+            { x: 0, y: height },
+          ]
+        : [],
+    } satisfies LeafPlace;
+  }
+
+  #hide() {
+    for (const layer of [this.#old, this.#under, this.#backOuter, this.#over])
+      layer.style.display = "none";
+    const sheet = this.#view();
     if (sheet) sheet.style.clipPath = "";
-    this.#layer.style.display = "none";
   }
 
-  #animate(corner: Point, from: Point, to: Point, share = 1) {
-    const { height } = this.#size;
+  /**
+   * Draws the leaf with its `corner` (in leaf coordinates) brought to `hand`. `returning`
+   * is a single page coming back from the left, flat where it has landed.
+   */
+  #draw(
+    place: LeafPlace,
+    spine: number,
+    corner: Point,
+    hand: Point,
+    mode: "copies" | "paper",
+    returning = false,
+  ) {
+    const { width, height, toPage } = place;
+    const f = fold(width, height, corner, reach(width, height, corner, hand));
+    const front = f.front.map(toPage);
+    const lifted = f.lifted.map(toPage);
+    const back = f.back.map(toPage);
+    const mid = toPage(f.mid);
+    const ahead = toPage({ x: f.mid.x + f.normal.x, y: f.mid.y + f.normal.y });
+    const normal = { x: ahead.x - mid.x, y: ahead.y - mid.y };
+
+    if (mode === "copies") {
+      const visible = returning ? [lifted] : [place.rest, front];
+      this.#old.style.clipPath = `path("${path(...visible) || "M0 0Z"}")`;
+      this.#old.style.display = "";
+    } else {
+      const sheet = this.#view();
+      if (sheet) sheet.style.clipPath = `path("${path(front) || "M0 0Z"}")`;
+    }
+
+    // The back of the leaf shows the next page when there is a copy of it.
+    const showBack = mode === "copies" && place.rest.length > 0 && this.#backReady;
+    if (showBack && back.length > 2) {
+      const [a, b, c, d, e, g] = backTransform(spine, mid, normal);
+      this.#back.style.transform = `matrix(${a},${b},${c},${d},${e},${g})`;
+      const mirrored = lifted.map((p) => ({ x: 2 * spine - p.x, y: p.y }));
+      this.#back.style.clipPath = `path("${path(mirrored)}")`;
+      this.#backOuter.style.display = "";
+      this.#paper.setAttribute("points", "");
+    } else {
+      this.#backOuter.style.display = "none";
+      this.#paper.setAttribute("points", points(back));
+    }
+
+    this.#shadow.setAttribute("points", points(returning ? [] : lifted));
+    this.#curl.setAttribute("points", points(returning ? [] : front));
+    this.#light.setAttribute("points", points(back));
+    const line = (gradient: SVGElement, length: number) => {
+      gradient.setAttribute("x1", `${mid.x}`);
+      gradient.setAttribute("y1", `${mid.y}`);
+      gradient.setAttribute("x2", `${mid.x + normal.x * length}`);
+      gradient.setAttribute("y2", `${mid.y + normal.y * length}`);
+    };
+    line(this.#gradients.shadow, Math.min(f.depth, 90) + 1);
+    line(this.#gradients.curl, -Math.min(f.depth * 0.6, 50) - 1);
+    line(this.#gradients.light, -f.depth - 1);
+    this.#under.style.display = "";
+    this.#over.style.display = "";
+  }
+
+  #backReady = false;
+
+  /** Shows the page the reader moved to on the back copy, taking a new copy if needed. */
+  async #prepareBack() {
+    const frame = this.#frame();
+    this.#backReady = false;
+    if (!frame) return;
+    if (this.#backDoc !== frame.doc) {
+      // A new chapter: copy it while the leaf already turns.
+      const doc = frame.doc;
+      void this.#load(this.#backFrame, doc).then((ok) => {
+        if (!ok || this.#frame()?.doc !== doc) return;
+        this.#backDoc = doc;
+        this.#place(this.#backBox, this.#backFrame, frame);
+        this.#backReady = true;
+      });
+      return;
+    }
+    this.#place(this.#backBox, this.#backFrame, frame);
+    this.#backReady = true;
+  }
+
+  #animate(
+    draw: (hand: Point) => void,
+    corner: Point,
+    from: Point,
+    to: Point,
+    height: number,
+    share = 1,
+  ) {
     const lift = (corner.y > height / 2 ? -1 : 1) * height * 0.12 * share;
     const duration = BASE_MS * this.speed * share;
     const start = performance.now();
@@ -206,7 +475,7 @@ export class Leaf {
         const t =
           this.#hurry || duration <= 0 ? 1 : Math.min(1, (now - start) / duration);
         const e = ease(t);
-        this.draw(corner, {
+        draw({
           x: from.x + (to.x - from.x) * e,
           y: from.y + (to.y - from.y) * e + lift * Math.sin(Math.PI * e),
         });
@@ -217,38 +486,81 @@ export class Leaf {
     });
   }
 
-  /** The page is fully lifted: show the next one under it. */
-  async #uncover(move: () => Promise<void>) {
-    await move();
-    this.reset();
-    if (this.#hurry) return;
-    await this.#sheet()?.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 140 * this.speed,
-      easing: "ease-out",
-    }).finished;
+  /**
+   * Sets a turn up: with copies, the old page covers the reader, which moves at once.
+   * Returns how to draw the leaf, or `null` when there is nothing to animate.
+   */
+  async #begin(forward: boolean, move: () => Promise<void>) {
+    this.#busy = true;
+    this.#hurry = false;
+    const frame = this.#frame();
+    const { width, height } = this.#page.getBoundingClientRect();
+    const ready =
+      frame !== null &&
+      this.#copy?.doc === frame.doc &&
+      this.#copy.key === this.#key(frame);
+    if (frame && ready) {
+      const { spread, spine } = this.#geometry(frame);
+      const place = this.#leaf(width, height, spine, spread, forward);
+      const returning = !spread && !forward;
+      this.#place(this.#oldBox, this.#oldFrame, frame);
+      this.#old.style.clipPath = "";
+      this.#old.style.display = "";
+      await move();
+      await this.#prepareBack();
+      return {
+        place,
+        returning,
+        moved: true,
+        draw: (corner: Point, hand: Point) =>
+          this.#draw(place, spine, corner, hand, "copies", returning),
+      };
+    }
+    // No copy: the real page folds and plain paper shows under it.
+    const place = this.#leaf(width, height, 0, false, true);
+    return {
+      place,
+      returning: !forward,
+      moved: false,
+      draw: (corner: Point, hand: Point) =>
+        this.#draw(place, 0, corner, hand, "paper", !forward),
+    };
+  }
+
+  async #end(fadeIn: boolean) {
+    this.#hide();
+    this.#busy = false;
+    if (fadeIn && !this.#hurry)
+      await this.#view()?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 140 * this.speed,
+        easing: "ease-out",
+      }).finished;
+    this.prepare();
   }
 
   /** A whole turn, as from a key press or a click. */
   async turn(forward: boolean, move: () => Promise<void>) {
-    this.#hurry = false;
-    const { width, height } = this.#size;
+    const turn = await this.#begin(forward, move);
+    const { width, height } = turn.place;
     const corner = { x: width, y: height };
     const gone = { x: -width, y: height };
-    if (forward) {
-      await this.#animate(corner, corner, gone);
-      await this.#uncover(move);
-    } else {
-      this.draw(corner, gone);
-      await move();
-      await this.#animate(corner, gone, corner);
-      this.reset();
+    const draw = (hand: Point) => turn.draw(corner, hand);
+    if (turn.returning) {
+      draw(gone);
+      if (!turn.moved) await move();
+      await this.#animate(draw, corner, gone, corner, height);
+      return this.#end(false);
     }
+    await this.#animate(draw, corner, corner, gone, height);
+    if (!turn.moved) await move();
+    return this.#end(!turn.moved);
   }
 
   /**
    * Follows a pointer that grabbed the page near an edge. Going forward the corner stays
-   * under the pointer; going back the fold does. Releasing past the middle, or with a flick,
-   * completes the turn; otherwise the page falls back. A click without dragging turns.
+   * under the pointer; a single page coming back follows with its fold. Releasing past the
+   * middle, or with a flick, completes the turn; otherwise the page falls back. A click
+   * without dragging turns.
    */
   async drag(
     target: HTMLElement,
@@ -256,27 +568,27 @@ export class Leaf {
     forward: boolean,
     move: (forward: boolean) => Promise<void>,
   ) {
-    this.#hurry = false;
+    const turn = await this.#begin(forward, () => move(forward));
+    const { place, returning } = turn;
+    const { width, height } = place;
     const box = this.#page.getBoundingClientRect();
-    const { width, height } = box;
-    const local = (event: PointerEvent) => ({
-      x: event.clientX - box.left,
-      y: event.clientY - box.top,
-    });
+    const local = (event: PointerEvent) =>
+      place.toLocal({ x: event.clientX - box.left, y: event.clientY - box.top });
     const first = local(start);
     const corner = { x: width, y: first.y < height / 2 ? 0 : height };
     const gone = { x: -width, y: corner.y };
-    const handAt = (p: Point) => (forward ? p : { x: 2 * p.x - width, y: p.y });
+    const handAt = (p: Point) => (returning ? { x: 2 * p.x - width, y: p.y } : p);
+    const draw = (hand: Point) => turn.draw(corner, hand);
 
     let pointer = first;
     let speed = 0;
     let travelled = 0;
     let time = start.timeStamp;
     let back: Promise<void> | undefined;
-    if (!forward) {
-      this.draw(corner, gone);
-      back = move(false);
-    }
+    if (returning) {
+      draw(gone);
+      if (!turn.moved) back = move(false);
+    } else draw(corner);
     target.setPointerCapture(start.pointerId);
     await new Promise<void>((resolve) => {
       const onMove = (event: PointerEvent) => {
@@ -286,7 +598,7 @@ export class Leaf {
         travelled += Math.hypot(next.x - pointer.x, next.y - pointer.y);
         pointer = next;
         time = event.timeStamp;
-        this.draw(corner, handAt(pointer));
+        draw(handAt(pointer));
       };
       const onUp = () => {
         target.removeEventListener("pointermove", onMove);
@@ -302,26 +614,37 @@ export class Leaf {
 
     const hand = handAt(pointer);
     const tap = travelled < 6;
-    if (forward) {
+    if (!returning) {
       if (tap || pointer.x < width / 2 || speed < -0.6) {
-        await this.#animate(corner, tap ? corner : hand, gone, tap ? 1 : 0.6);
-        await this.#uncover(() => move(true));
-      } else {
-        await this.#animate(corner, hand, corner, 0.4);
-        this.reset();
+        await this.#animate(
+          draw,
+          corner,
+          tap ? corner : hand,
+          gone,
+          height,
+          tap ? 1 : 0.6,
+        );
+        if (!turn.moved) await move(forward);
+        return this.#end(!turn.moved);
       }
-    } else if (tap || pointer.x > width / 2 || speed > 0.6) {
-      await this.#animate(corner, hand, corner, 0.6);
-      this.reset();
-    } else {
-      await this.#animate(corner, hand, gone, 0.4);
-      await move(true);
-      this.reset();
+      await this.#animate(draw, corner, hand, corner, height, 0.4);
+      // Cancelled: the copy of the old page still covers the reader while it goes back.
+      if (turn.moved) await move(!forward);
+      return this.#end(false);
     }
+    if (tap || pointer.x > width / 2 || speed > 0.6) {
+      await this.#animate(draw, corner, hand, corner, height, 0.6);
+      return this.#end(false);
+    }
+    await this.#animate(draw, corner, hand, gone, height, 0.4);
+    await move(true);
+    return this.#end(false);
   }
 
   destroy() {
-    this.#layer.remove();
+    window.clearTimeout(this.#timer);
+    for (const layer of [this.#old, this.#under, this.#backOuter, this.#over])
+      layer.remove();
   }
 }
 

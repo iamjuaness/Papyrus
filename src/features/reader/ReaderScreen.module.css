@@ -43,15 +43,19 @@
   min-height: 0;
 }
 
+/*
+ * The open book: paper on cover boards, page edges stacked on both sides (box-shadow from
+ * the reader) and, on a spread, the dip of the spine down the middle.
+ */
 .page {
   position: relative;
   flex: 1;
   min-width: 0;
-  margin: var(--space-3) 0;
-  /* Under a lifted page there is plain paper. */
+  margin: var(--space-3) var(--space-3);
+  /* A lifted page must stay inside the book. */
   overflow: hidden;
+  border-radius: 2px;
   background: var(--paper);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
 
 .sheet,
@@ -68,7 +72,7 @@
 
 .page :global(.leaf) {
   position: absolute;
-  z-index: 1;
+  z-index: 4;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -76,37 +80,118 @@
   pointer-events: none;
 }
 
+.page :global(.leaf-under) {
+  z-index: 2;
+}
+
 .page :global(.leaf-back) {
   fill: var(--paper);
 }
 
-/* Grain, warmth and dimming lie over the text, the lifted page and the paper beneath. */
-.comfort {
-  z-index: 2;
+/* Copies of the chapter used while a page turns: the old page, and the back of the leaf. */
+.page :global(.leaf-old),
+.page :global(.leaf-back-layer),
+.page :global(.leaf-back-page) {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
 
-.grain {
-  opacity: calc(var(--grain) * 0.6);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
+.page :global(.leaf-old) {
+  z-index: 1;
+  background: var(--paper);
 }
 
-.warmth {
-  opacity: calc(var(--warmth) * 0.35);
-  background: #ff8a2a;
+.page :global(.leaf-back-layer) {
+  z-index: 3;
+  filter: drop-shadow(0 0 7px rgb(0 0 0 / 35%));
+}
+
+.page :global(.leaf-back-page) {
+  background: var(--paper);
+  transform-origin: 0 0;
+}
+
+.page :global(.leaf-box) {
+  position: absolute;
+  overflow: hidden;
+}
+
+.page :global(.leaf-box) iframe {
+  position: absolute;
+  border: 0;
+}
+
+/* Grain, warmth and dimming lie over the text, the lifted page and the paper beneath. */
+.comfort {
+  pointer-events: none;
+}
+
+/*
+ * The layers stack on their own: a z-index on the container would isolate them, and their
+ * blend modes would mix with nothing but each other.
+ */
+.comfort > * {
+  z-index: 6;
+}
+
+/* Paper curves into the binding: darker at the spine, lit at the outer edge. */
+.gutter {
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 10%),
+    transparent 28px,
+    transparent calc(100% - 20px),
+    rgb(255 255 255 / 6%)
+  );
+}
+
+.page[data-spread] .gutter {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 5%),
+    transparent 6%,
+    transparent calc(var(--spine) - 70px),
+    rgb(0 0 0 / 6%) calc(var(--spine) - 26px),
+    rgb(0 0 0 / 20%) var(--spine),
+    rgb(0 0 0 / 6%) calc(var(--spine) + 26px),
+    transparent calc(var(--spine) + 70px),
+    transparent 94%,
+    rgb(255 255 255 / 5%)
+  );
+}
+
+/* PDF pages take the color of the paper; dark papers show them in negative first. */
+.tint {
+  display: none;
+}
+
+.page[data-tint] .tint {
+  display: block;
+  background: var(--paper);
   mix-blend-mode: multiply;
 }
 
-.dim {
-  opacity: calc(var(--dim) * 0.7);
+.page[data-tint="dark"] .tint {
+  mix-blend-mode: screen;
+}
+
+/* Under the blend, the margins match the page: they end up the color of the paper too. */
+.page[data-tint="light"] {
+  background: #fff;
+}
+
+.page[data-tint="dark"] {
   background: #000;
 }
 
+.page[data-tint="dark"] .sheet {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9);
+}
 /* Strips at both sides where the page can be grabbed, or clicked to turn. */
 .grab {
   position: absolute;
-  z-index: 3;
+  z-index: 7;
   top: 0;
   bottom: 0;
   width: 12%;
@@ -124,7 +209,7 @@
 
 .settings {
   position: absolute;
-  z-index: 4;
+  z-index: 8;
   inset: 0 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -223,7 +308,7 @@
 
 .toc {
   position: absolute;
-  z-index: 1;
+  z-index: 8;
   inset: 0 auto 0 0;
   width: min(22rem, 80%);
   overflow: auto;
