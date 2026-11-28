@@ -291,10 +291,12 @@ Resultado: la hoja se dobla siguiendo la esquina, muestra el reverso y proyecta 
 **Listo cuando:** todos los ajustes se aplican sin perder la posición y la hoja se puede arrastrar con fluidez.
 
 ### v0.5.0 — Orden en las estanterías
-- [ ] Autores, sagas, colecciones, etiquetas, estados y favoritos
-- [ ] Búsqueda y filtros
-- [ ] Edición de metadatos y fusión de autores
-- [ ] Escritura segura en EPUB, con copia de seguridad y restauración
+- [x] Autores, sagas, colecciones, etiquetas, estados y favoritos
+- [x] Búsqueda y filtros
+- [x] Edición de metadatos y fusión de autores
+- [x] Escritura segura en EPUB, con copia de seguridad y restauración
+
+Resultado: Calibre (`ebook-meta`) lee los autores con su orden, géneros, saga y número, ISBN y descripción editados en Papyrus. Géneros y etiquetas son el mismo campo (`dc:subject`), como en Calibre. Las ediciones manuales se guardan en el libro, así que mandan sobre `metadata.opf` y la estructura de carpetas. Pendiente: portada y edición en lote, estanterías inteligentes y valoración.
 
 **Listo cuando:** las sagas salen en orden con huecos señalados, y un autor o género editado se ve al importar el EPUB en Calibre.
 

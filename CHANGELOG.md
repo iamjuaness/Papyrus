@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0] - 2026-11-27
+
+### Añadido
+- Secciones Sagas, Autores, Categorías, Colecciones y Favoritos.
+- Sagas en orden de lectura, con los tomos que faltan y el progreso total. La saga también sale de un `metadata.opf` de Calibre o de carpetas `Autor/Saga/01 - Título`.
+- Autores con nombre ordenable y fusión de variantes, que se mantiene al volver a escanear.
+- Estados (por leer, leyendo, leído, abandonado), que avanzan solos al leer; favoritos y colecciones.
+- Filtros combinables y orden por título, autor, fecha de adición y última lectura.
+- Edición de título, autores, géneros, saga, descripción, idioma, fecha, editorial e ISBN, escrita dentro del EPUB en formato Calibre y EPUB 3.
+
+### Seguridad
+- Antes de cambiar un libro se guarda una copia del original, que se puede restaurar.
+- El archivo nuevo se comprueba antes de sustituir al original de una vez; un libro firmado, de solo lectura o abierto en otro programa no se toca.
+
 ## [0.4.0] - 2026-11-27
 
 ### Añadido
