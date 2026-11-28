@@ -22,19 +22,23 @@ export function useLibrary() {
     return () => void subscription.then((unlisten) => unlisten());
   }, [reload]);
 
+  /** Runs a change and reloads; resolves to whether the change worked. */
   const run = async (action: () => Promise<void>) => {
     setError(null);
     try {
       await action();
       await reload();
+      return true;
     } catch (reason) {
       setError(String(reason));
+      return false;
     }
   };
 
   return {
     library,
     error,
+    act: run,
     addFolder: () => run(api.addFolder),
     removeFolder: (id: number) => run(() => api.removeFolder(id)),
     rescan: () => run(api.rescan),

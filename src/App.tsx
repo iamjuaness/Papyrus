@@ -2,19 +2,36 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import styles from "./App.module.css";
 import type { Book } from "./features/library/api";
 import { LibraryScreen } from "./features/library/LibraryScreen";
+import {
+  AuthorsScreen,
+  CollectionsScreen,
+  GenresScreen,
+  SeriesScreen,
+} from "./features/library/Organize";
+import type { Filter } from "./features/library/search";
 import { ReaderScreen } from "./features/reader/ReaderScreen";
 import { useLibrary } from "./features/library/useLibrary";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { initialTheme, resolveTheme } from "./themes/theme";
 
-/** Sections that arrive with organization in 0.5. */
-const COMING_SOON = ["Categorías", "Autores", "Favoritos"];
+type Screen =
+  "library" | "favorites" | "series" | "authors" | "genres" | "collections" | "settings";
+
+const SECTIONS: [Screen, string][] = [
+  ["library", "Biblioteca"],
+  ["series", "Sagas"],
+  ["authors", "Autores"],
+  ["genres", "Categorías"],
+  ["collections", "Colecciones"],
+  ["favorites", "Favoritos"],
+];
 
 export default function App() {
-  const [screen, setScreen] = useState<"library" | "settings">("library");
+  const [screen, setScreen] = useState<Screen>("library");
   const [menuOpen, setMenuOpen] = useState(true);
   const [query, setQuery] = useState("");
-  const { library, error, addFolder, removeFolder, rescan } = useLibrary();
+  const [filter, setFilter] = useState<Filter>({});
+  const { library, error, act, addFolder, removeFolder, rescan } = useLibrary();
   const [themeChoice, setThemeChoice] = useState(() =>
     initialTheme(
       localStorage.getItem("theme"),
@@ -38,6 +55,17 @@ export default function App() {
 
   if (reading) return <ReaderScreen book={reading} theme={theme} onClose={closeBook} />;
 
+  /** Sections that list books show them through the library with a filter. */
+  const showBooks = (next: Filter) => {
+    setFilter(next);
+    setScreen(next.favorites ? "favorites" : "library");
+  };
+  const go = (next: Screen) => {
+    if (next === "library" || next === "favorites")
+      showBooks({ favorites: next === "favorites" || undefined });
+    else setScreen(next);
+  };
+
   return (
     <div className={styles.shell}>
       <header className={styles.topbar}>
@@ -59,24 +87,22 @@ export default function App() {
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setScreen("library");
+            if (screen !== "library" && screen !== "favorites") setScreen("library");
           }}
         />
       </header>
       <div className={styles.body}>
         {menuOpen && (
           <nav className={styles.nav} aria-label="Secciones">
-            <button
-              type="button"
-              className={styles.navButton}
-              aria-current={screen === "library" ? "page" : undefined}
-              onClick={() => setScreen("library")}
-            >
-              Biblioteca
-            </button>
-            {COMING_SOON.map((name) => (
-              <button key={name} type="button" className={styles.navButton} disabled>
-                {name} <small>pronto</small>
+            {SECTIONS.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.navButton}
+                aria-current={screen === id ? "page" : undefined}
+                onClick={() => go(id)}
+              >
+                {name}
               </button>
             ))}
             <button
@@ -91,13 +117,28 @@ export default function App() {
         )}
         <main className={styles.main}>
           {error && <p role="alert">{error}</p>}
-          {library && screen === "library" && (
+          {library && (screen === "library" || screen === "favorites") && (
             <LibraryScreen
               library={library}
               query={query}
+              filter={filter}
+              onFilter={showBooks}
               onAddFolder={addFolder}
               onOpen={setReading}
+              act={act}
             />
+          )}
+          {library && screen === "series" && (
+            <SeriesScreen books={library.books} onOpen={setReading} />
+          )}
+          {library && screen === "authors" && (
+            <AuthorsScreen authors={library.authors} act={act} onFilter={showBooks} />
+          )}
+          {library && screen === "genres" && (
+            <GenresScreen books={library.books} onFilter={showBooks} />
+          )}
+          {library && screen === "collections" && (
+            <CollectionsScreen library={library} act={act} onFilter={showBooks} />
           )}
           {screen === "settings" && (
             <SettingsScreen
