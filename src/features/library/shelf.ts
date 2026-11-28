@@ -2,10 +2,17 @@ import type { Book } from "./api";
 
 /** Height of one shelf, board included, in pixels. */
 export const SHELF_HEIGHT = 236;
-export const PLATE_WIDTH = 30;
-const GAP = 2;
-/** The last book of a shelf leans into a gap at least this wide. */
-const LEAN_GAP = 18;
+/** Room left before a new group; its label sits on the board below. */
+export const PLATE_WIDTH = 10;
+const GAP = 1;
+/** The last book of a shelf leans on its neighbor when this much room is left. */
+const LEAN_GAP = 12;
+const MAX_LEAN = 18;
+/** Room kept between a pile of books lying flat and the books still standing. */
+const PILE_GAP = 14;
+const PILE_MAX = 3;
+/** A pile needs a row of books beside it; a lone book lying flat looks lost. */
+const PILE_MIN = 6;
 
 /** Stable value from 0 to 1 for a book, so sizes and colors never change between renders. */
 export function noise(id: number, salt = 0): number {
@@ -26,6 +33,8 @@ const LEATHERS: Rgb[] = [
   [124, 80, 40],
   [72, 30, 52],
   [140, 54, 30],
+  [214, 200, 172],
+  [180, 52, 40],
 ];
 
 const linear = (c: number) => {
@@ -37,19 +46,24 @@ const linear = (c: number) => {
 export const luminance = ([r, g, b]: Rgb) =>
   0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 
+/** Leather with a dark title label, cloth with a paper label, or a printed paperback. */
+export type Finish = "leather" | "cloth" | "paperback";
+
 /**
- * Binding of a book: the cover color darkened like leather, or a classic leather, with
+ * Binding of a book: the cover color, darkened like leather unless it is a paperback, with
  * lettering that keeps a 3:1 contrast on it.
  */
 export function binding(id: number, cover: Rgb | null) {
-  const base = cover
-    ? (cover.map((c) => Math.round(c * 0.62)) as Rgb)
-    : LEATHERS[Math.floor(noise(id, 2) * LEATHERS.length)];
+  const pick = noise(id, 3);
+  const finish: Finish = pick < 0.3 ? "cloth" : pick < 0.62 ? "paperback" : "leather";
+  const raw = cover ?? LEATHERS[Math.floor(noise(id, 2) * LEATHERS.length)];
+  const base =
+    finish === "paperback" ? raw : (raw.map((c) => Math.round(c * 0.62)) as Rgb);
   return {
     color: `rgb(${base.join(" ")})`,
     // Gold lettering below this luminance, dark ink above it.
     ink: luminance(base) > 0.15 ? "#24180f" : "#e9c96f",
-    cloth: noise(id, 3) < 0.35,
+    finish,
   };
 }
 
@@ -59,10 +73,16 @@ export function spine(book: Pick<Book, "id" | "size">) {
   // use the text length once the scan stores it.
   const kb = Math.max(book.size / 1024, 60);
   return {
-    width: Math.round(Math.min(46, 15 + 7 * Math.log2(kb / 60))),
-    height: Math.round(156 + noise(book.id, 1) * 44),
+    width: Math.round(Math.min(48, 19 + 6.5 * Math.log2(kb / 60))),
+    height: Math.round(152 + noise(book.id, 1) * 50),
   };
 }
+
+/** A volume of a series that the library does not hold. */
+export type Missing = { kind: "missing"; series: string; index: number };
+export type Entry = Book | Missing;
+
+const isMissing = (entry: Entry): entry is Missing => "kind" in entry;
 
 export type ShelfItem =
   | {
@@ -71,54 +91,182 @@ export type ShelfItem =
       x: number;
       width: number;
       height: number;
-      /** Degrees the book leans to the right, 0 when it stands. */
+      /** Degrees the book leans to the left, resting on its neighbor; 0 when it stands. */
       lean: number;
+    }
+  | {
+      /** Lying flat on a pile; `width` is the book's height and `bottom` its place in the pile. */
+      kind: "lying";
+      book: Book;
+      x: number;
+      width: number;
+      height: number;
+      bottom: number;
+    }
+  | {
+      kind: "missing";
+      series: string;
+      index: number;
+      x: number;
+      width: number;
+      height: number;
     }
   | { kind: "plate"; label: string; x: number; width: number };
 
+const MISSING_SIZE = { width: 24, height: 170 };
+
+/** Height of an item where a leaning book could rest on it. */
+const heightOf = (item: ShelfItem) =>
+  item.kind === "plate" || item.kind === "lying" ? Infinity : item.height;
+
 /**
- * Lays books on shelves of `width` pixels in the given order. `plateOf` names the group a
- * book belongs to; a plate goes before the first book of each group.
+ * Tilts the last standing book until it rests on its left neighbor (or the wall) with its
+ * foot inside `limit`. It pivots on its bottom left corner, as a real book does.
+ */
+function lean(row: ShelfItem[], limit: number) {
+  let index = row.length - 1;
+  while (index >= 0 && row[index].kind !== "book") index--;
+  const book = row[index];
+  if (book?.kind !== "book" || row.slice(index + 1).some((i) => i.kind !== "lying"))
+    return;
+  if (limit - (book.x + book.width) < LEAN_GAP) return;
+  // A label on the board holds nothing up; the book rests on the one before it.
+  let before = index - 1;
+  while (before >= 0 && row[before].kind === "plate") before--;
+  const neighbor = row[before];
+  // Without a neighbor the book rests on the side of the case.
+  const support = neighbor && neighbor.kind !== "lying" ? neighbor.x + neighbor.width : 0;
+  const tall = neighbor && neighbor.kind !== "lying" ? heightOf(neighbor) : Infinity;
+  const { width: w, height: h } = book;
+  const foot = (deg: number) => {
+    const a = (deg * Math.PI) / 180;
+    // The top corner touches a taller neighbor; otherwise the side touches its top edge.
+    const x = support + (tall >= h * Math.cos(a) ? h * Math.sin(a) : tall * Math.tan(a));
+    return { x, right: x + w * Math.cos(a) };
+  };
+  let [low, high] = [0, MAX_LEAN];
+  if (foot(high).right > limit) {
+    for (let step = 0; step < 24; step++) {
+      const mid = (low + high) / 2;
+      if (foot(mid).right > limit) high = mid;
+      else low = mid;
+    }
+    high = low;
+  }
+  if (high < 2) return;
+  book.lean = high;
+  book.x = foot(high).x;
+}
+
+/** On the last shelf, the last few books lie flat in a pile when there is room for it. */
+function pile(row: ShelfItem[], width: number): number {
+  const standing = row.filter((i) => i.kind === "book");
+  if (standing.length < PILE_MIN) return width;
+  for (let take = Math.min(PILE_MAX, standing.length - 1); take > 0; take--) {
+    const moved = row.slice(-take);
+    if (moved.some((i) => i.kind !== "book")) continue;
+    const start = moved[0].x;
+    const longest = Math.max(...moved.map((i) => (i.kind === "book" ? i.height : 0)));
+    if (start + PILE_GAP + longest > width) continue;
+    row.splice(-take);
+    // The longest book at the bottom, each one a little out of line.
+    const sorted = [...moved].sort((a, b) =>
+      a.kind === "book" && b.kind === "book" ? b.height - a.height : 0,
+    );
+    let bottom = 0;
+    for (const item of sorted) {
+      if (item.kind !== "book") continue;
+      const shift = Math.round(noise(item.book.id, 5) * 10);
+      row.push({
+        kind: "lying",
+        book: item.book,
+        x: width - item.height - shift,
+        width: item.height,
+        height: item.width,
+        bottom,
+      });
+      bottom += item.width;
+    }
+    return width - longest - 10;
+  }
+  return width;
+}
+
+/**
+ * Lays books on shelves of `width` pixels in the given order. `plateOf` names the group an
+ * entry belongs to; a plate goes before the first entry of each group.
  */
 export function pack(
-  books: Book[],
+  entries: Entry[],
   width: number,
-  plateOf?: (book: Book) => string | null,
+  plateOf?: (entry: Entry) => string | null,
+  /** Whether the last books may lie flat, which breaks the reading order. */
+  piled = true,
 ): ShelfItem[][] {
   const shelves: ShelfItem[][] = [];
   let row: ShelfItem[] = [];
   let x = 0;
   let group: string | null = null;
 
-  const close = () => {
-    const last = row[row.length - 1];
-    const gap = width - x;
-    if (last?.kind === "book" && gap >= LEAN_GAP) {
-      // Rests on its bottom right edge; the top swings into the gap.
-      const reach = Math.min(1, (gap - 4) / last.height);
-      last.lean = Math.min(14, (Math.asin(reach) * 180) / Math.PI);
-    }
+  const close = (last: boolean) => {
+    lean(row, last && piled ? pile(row, width) : width);
     shelves.push(row);
     row = [];
     x = 0;
   };
 
-  for (const book of books) {
-    const size = spine(book);
-    const name = plateOf?.(book) ?? null;
+  for (const entry of entries) {
+    const size = isMissing(entry) ? MISSING_SIZE : spine(entry);
+    const name = plateOf?.(entry) ?? null;
     const plate = name !== null && name !== group;
     group = name ?? group;
     const needed = (plate ? PLATE_WIDTH + GAP : 0) + size.width;
-    if (row.length > 0 && x + needed > width) close();
+    if (row.length > 0 && x + needed > width) close(false);
     if (plate && name !== null) {
       row.push({ kind: "plate", label: name, x, width: PLATE_WIDTH });
       x += PLATE_WIDTH + GAP;
     }
-    row.push({ kind: "book", book, x, ...size, lean: 0 });
+    row.push(
+      isMissing(entry)
+        ? { ...entry, x, ...size }
+        : { kind: "book", book: entry, x, ...size, lean: 0 },
+    );
     x += size.width + GAP;
   }
-  if (row.length > 0) close();
+  if (row.length > 0) close(true);
   return shelves;
+}
+
+/**
+ * Books in reading order with the volumes a series lacks between them. `books` must already
+ * be sorted by series and volume.
+ */
+export function withMissing(books: Book[]): Entry[] {
+  const out: Entry[] = [];
+  let run: Book[] = [];
+  const flush = () => {
+    const series = run[0]?.series;
+    if (series) {
+      const held = new Set(run.map((b) => b.seriesIndex));
+      const last = Math.floor(Math.max(0, ...run.map((b) => b.seriesIndex ?? 0)));
+      const gaps: Missing[] = [];
+      for (let index = 1; index < last; index++)
+        if (!held.has(index)) gaps.push({ kind: "missing", series, index });
+      const merged: Entry[] = [...run, ...gaps].sort(
+        (a, b) =>
+          ((isMissing(a) ? a.index : a.seriesIndex) ?? Infinity) -
+          ((isMissing(b) ? b.index : b.seriesIndex) ?? Infinity),
+      );
+      out.push(...merged);
+    } else out.push(...run);
+    run = [];
+  };
+  for (const book of books) {
+    if (run.length > 0 && run[0].series !== book.series) flush();
+    run.push(book);
+  }
+  flush();
+  return out;
 }
 
 /** Rows to render for a scroll position, with a few spare rows on each side. */
@@ -139,7 +287,7 @@ export function nearest(shelf: ShelfItem[], x: number): Book | null {
   let best: Book | null = null;
   let distance = Infinity;
   for (const item of shelf) {
-    if (item.kind !== "book") continue;
+    if (item.kind !== "book" && item.kind !== "lying") continue;
     const d = Math.abs(item.x + item.width / 2 - x);
     if (d < distance) [best, distance] = [item.book, d];
   }

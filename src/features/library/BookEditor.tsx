@@ -80,6 +80,7 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [hasBackup, setHasBackup] = useState(false);
+  const [writable, setWritable] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
@@ -90,6 +91,7 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
       (details) => {
         setForm(toForm(details.meta));
         setHasBackup(details.hasBackup);
+        setWritable(details.writable);
       },
       (reason: unknown) => setError(String(reason)),
     );
@@ -210,6 +212,12 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
               {field("isbn", "ISBN")}
             </div>
           </fieldset>
+          {!writable && (
+            <p className={styles.hint} role="note">
+              Este formato ({book.format.toUpperCase()}) no guarda datos dentro del
+              archivo: los cambios se quedan en Papyrus y otras apps no los verán.
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className={styles.actions}>
             {hasBackup &&
@@ -230,7 +238,11 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
               Cancelar
             </button>
             <button type="submit" className="primary" disabled={busy || !book.available}>
-              {busy ? "Guardando…" : "Guardar en el archivo"}
+              {busy
+                ? "Guardando…"
+                : writable
+                  ? "Guardar en el archivo"
+                  : "Guardar en Papyrus"}
             </button>
           </div>
           {!book.available && <p>El archivo no está disponible; no se puede cambiar.</p>}

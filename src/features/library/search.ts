@@ -8,17 +8,19 @@ const byText = (a: string, b: string) => a.localeCompare(b, "es", { numeric: tru
 
 export type Filter = {
   author?: string;
+  series?: string;
   genre?: string;
   collection?: number;
   status?: Status;
   favorites?: boolean;
 };
 
-export type Order = "title" | "author" | "added" | "read";
+export type Order = "title" | "author" | "series" | "added" | "read";
 
 export const ORDERS: Record<Order, string> = {
   title: "Título",
   author: "Autor",
+  series: "Saga",
   added: "Añadido recientemente",
   read: "Leído recientemente",
 };
@@ -44,13 +46,20 @@ export function searchBooks(
       byText(a.series ?? "", b.series ?? "") ||
       (a.seriesIndex ?? 0) - (b.seriesIndex ?? 0) ||
       byText(a.title, b.title),
+    // Books outside a series go after every series.
+    series: (a, b) =>
+      Number(!a.series) - Number(!b.series) ||
+      byText(a.series ?? "", b.series ?? "") ||
+      (a.seriesIndex ?? Infinity) - (b.seriesIndex ?? Infinity) ||
+      byText(a.title, b.title),
     added: (a, b) => b.addedAt - a.addedAt || byText(a.title, b.title),
     read: (a, b) => (b.lastRead ?? 0) - (a.lastRead ?? 0) || byText(a.title, b.title),
   };
   return books
     .filter((book) => {
-      const { author, genre, collection, status, favorites } = filter;
+      const { author, series, genre, collection, status, favorites } = filter;
       if (author !== undefined && !book.authors.includes(author)) return false;
+      if (series !== undefined && book.series !== series) return false;
       if (genre !== undefined && !book.subjects.includes(genre)) return false;
       if (collection !== undefined && !book.collections.includes(collection))
         return false;

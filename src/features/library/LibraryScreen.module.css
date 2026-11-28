@@ -12,20 +12,35 @@
 .library {
   position: relative;
   display: flex;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-2);
-  height: 100%;
+  min-width: 0;
 }
 
 /* The shelf view fills the room edge to edge, under the page padding. */
 .scene {
   height: calc(100% + 2 * var(--space-4));
   margin: calc(-1 * var(--space-4));
-  padding: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--space-3) 0;
   overflow: hidden;
 }
 
-.scene > :is(.filters, .notice) {
+/* Behind the whole window, top bar included, which is glass over it. */
+.room {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+.scene .content > .notice {
   position: relative;
   z-index: 1;
   align-self: center;
@@ -34,7 +49,78 @@
   background: color-mix(in srgb, var(--color-surface) 78%, transparent);
 }
 
-.table {
+/* Filters on a pane of frosted glass, as the side panel of the reference. */
+.panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 13.5rem;
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.scene .panel {
+  align-self: flex-start;
+  max-height: calc(100% - 7.5rem);
+  margin-top: var(--space-2);
+  border: 1px solid rgb(255 255 255 / 40%);
+  background: color-mix(in srgb, var(--color-surface) 42%, transparent);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(16px) saturate(1.3);
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.filter select {
+  padding: 0.3rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--color-ink) 25%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: normal;
+}
+
+.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.panel .saga {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  font-size: 0.82rem;
+}
+
+.panel .saga strong {
+  color: var(--color-focus);
+}
+
+.panel .saga progress {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+/* The table the bookcase stands on. */
+.desk {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -51,7 +137,7 @@
     #7a5233;
 }
 
-:global(:root[data-theme="night"]) .table {
+:global(:root[data-theme="night"]) .desk {
   background-color: #3a2617;
 }
 
@@ -60,7 +146,11 @@
 }
 
 .views button {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 2px;
   border-radius: 0;
+  font-size: 0.75rem;
 }
 
 .views button:first-child {
@@ -165,10 +255,10 @@
 .open {
   display: block;
   width: 100%;
-  padding: 0;
+  padding: 18px 14px 0 0;
   border: 0;
   background: transparent;
-  perspective: 700px;
+  perspective: 900px;
 }
 
 .open:disabled {
@@ -176,28 +266,65 @@
   opacity: 0.6;
 }
 
-/* Turned a little, like a book standing face out; it faces the reader on hover. */
+/*
+ * Turned a little, like a book standing face out: the page edges show on the right and the
+ * book casts a shadow on the shelf. It faces the reader on hover.
+ */
+.volume {
+  position: relative;
+  display: block;
+  transform: rotateY(-24deg);
+  transform-origin: 30% 50%;
+  transform-style: preserve-3d;
+  transition: transform 260ms ease;
+}
+
+.volume::after {
+  position: absolute;
+  right: -6%;
+  bottom: -7px;
+  left: 4%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(rgb(0 0 0 / 38%), transparent 70%);
+  transform: translateZ(calc(var(--thick) * -0.5)) rotateX(90deg);
+  content: "";
+}
+
+.open:is(:hover, :focus-visible) .volume {
+  transform: rotateY(-8deg) translateZ(14px);
+}
+
 .cover {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-right: 5px solid #e6dbc4;
-  border-radius: 2px var(--radius) var(--radius) 2px;
+  border-radius: 1px 3px 3px 1px;
+  background-color: var(--binding);
+  /* The hinge of the board near the spine, and a little sheen. */
   box-shadow:
-    inset 6px 0 8px rgb(0 0 0 / 30%),
-    6px 8px 14px rgb(0 0 0 / 35%);
-  transform: rotateY(16deg);
-  transform-origin: 0 50%;
-  transition: transform 220ms ease;
+    inset 5px 0 0 rgb(0 0 0 / 22%),
+    inset 7px 0 0 rgb(255 255 255 / 10%);
 }
 
-.open:is(:hover, :focus-visible) .cover {
-  transform: none;
+/* Page block seen from the side. */
+.edges {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 100%;
+  width: var(--thick);
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 25%), transparent 30%, rgb(0 0 0 / 20%)),
+    repeating-linear-gradient(0deg, #f3ead6 0 1px, #dccfb3 1px 2px);
+  transform: rotateY(90deg);
+  transform-origin: 0 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cover {
+  .volume {
     transition: none;
   }
 }
@@ -254,8 +381,7 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: var(--space-3) var(--space-2);
-  border-left: 6px solid rgb(0 0 0 / 30%);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
   color: #f6e3b4;
   font-family: Georgia, serif;
   text-align: center;
@@ -362,40 +488,6 @@
   list-style: none;
 }
 
-.saga {
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.saga h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
-.saga progress {
-  width: 100%;
-  accent-color: var(--color-accent);
-}
-
-.saga ol {
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gap {
-  margin: var(--space-2) 0 0;
-  color: var(--color-accent);
-  font-weight: bold;
-}
-
-.index {
-  display: inline-block;
-  min-width: 2.5rem;
-  color: var(--color-ink-muted);
-}
-
 .link {
   padding: 0;
   border: 0;
@@ -413,14 +505,6 @@
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid rgb(0 0 0 / 15%);
   text-align: left;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: 0;
-  list-style: none;
 }
 
 .badge {

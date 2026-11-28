@@ -81,21 +81,37 @@
   content: "";
 }
 
+/* Where the books meet the board, the back panel is darker. */
+.shelf::before {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: 0;
+  height: 14px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 34%));
+  content: "";
+}
+
 /*
  * Books at rest are flat: hundreds of 3D layers make scrolling stutter. Only the book under
- * the pointer, focused or selected turns 3D, with its own perspective.
+ * the pointer, focused or selected turns 3D, with its own perspective. A leaning book pivots
+ * on its bottom left corner and rests on its neighbor.
  */
 .slot {
   position: absolute;
-  bottom: 18px;
   transform: rotate(var(--lean));
-  transform-origin: 100% 100%;
+  transform-origin: 0 100%;
   transition: transform 300ms ease;
   perspective: 1400px;
 }
 
+/* The pulled out book stays in front, but a book behind it comes forward when pointed at. */
+.slot[data-selected] {
+  z-index: 2;
+}
+
 .slot:is(:hover, :focus-within) {
-  z-index: 1;
+  z-index: 3;
 }
 
 .book {
@@ -115,9 +131,10 @@
   transform-style: preserve-3d;
 }
 
+/* Pointed at, the book tips its top out of the row, as a finger pulls it. */
 .book:hover,
 .book:focus-visible {
-  transform: translate3d(0, -8px, 18px);
+  transform: translate3d(0, -6px, 26px) rotateX(-9deg);
 }
 
 .book[aria-current] {
@@ -129,49 +146,35 @@
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 24px 0;
+  padding: 22px 0 12px;
   background-color: var(--binding);
-  /* Hard shadows only: blurred ones are slow to paint on hundreds of spines. */
-  box-shadow: 2px 0 0 rgb(0 0 0 / 30%);
-}
-
-.leather .spine {
-  border-radius: 3px 3px 1px 1px;
-  background-image: linear-gradient(
+  /* Gradients only: blurred shadows are slow to paint on hundreds of spines. */
+  background-image:
+    linear-gradient(rgb(0 0 0 / var(--depth)), rgb(0 0 0 / var(--depth))),
+    linear-gradient(transparent 88%, rgb(0 0 0 / 35%)), var(--sheen);
+  box-shadow: 1px 0 0 rgb(0 0 0 / 35%);
+  --sheen: linear-gradient(
     90deg,
-    rgb(0 0 0 / 45%),
-    rgb(255 255 255 / 16%) 28%,
+    rgb(0 0 0 / 40%),
+    rgb(255 255 255 / 14%) 26%,
     rgb(255 255 255 / 4%) 55%,
-    rgb(0 0 0 / 38%)
+    rgb(0 0 0 / 36%)
   );
 }
 
-/* Gilt bands across the leather. */
-.leather .spine::before,
-.leather .spine::after {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 6px;
-  border-block: 1px solid color-mix(in srgb, var(--ink) 75%, transparent);
-  content: "";
-}
-
-.leather .spine::before {
-  top: 10px;
-}
-
-.leather .spine::after {
-  bottom: 10px;
-}
-
-.cloth .spine {
-  background-image:
-    linear-gradient(90deg, rgb(0 0 0 / 30%), rgb(255 255 255 / 8%) 40%, rgb(0 0 0 / 30%)),
-    repeating-linear-gradient(45deg, rgb(255 255 255 / 6%) 0 1px, transparent 1px 3px);
+.titleBox {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .spineTitle {
@@ -179,17 +182,124 @@
   overflow: hidden;
   color: var(--ink);
   font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.05;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 0 rgb(0 0 0 / 30%);
   white-space: nowrap;
   writing-mode: vertical-rl;
 }
 
-.cloth .spineTitle {
+/* Lines stack across the spine in vertical writing; two at most. */
+.twoLines {
+  max-width: 2.15em;
+  text-align: center;
+  white-space: normal;
+}
+
+.lying .twoLines {
+  max-width: none;
+  max-height: 2.15em;
+}
+
+.spineAuthor {
+  flex: none;
+  max-height: 34%;
+  overflow: hidden;
+  color: var(--ink);
   font-family: var(--font-body);
-  letter-spacing: 0.02em;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* Leather: raised bands and a dark title label with gold lettering. */
+.leather .spine {
+  border-radius: 3px 3px 1px 1px;
+}
+
+.leather .spine::before,
+.leather .spine::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 5px;
+  border-block: 1px solid rgb(233 201 111 / 70%);
+  background: linear-gradient(rgb(255 255 255 / 14%), rgb(0 0 0 / 25%));
+  content: "";
+}
+
+.leather .spine::before {
+  top: 9px;
+}
+
+.leather .spine::after {
+  bottom: 7px;
+}
+
+.leather .titleBox {
+  padding: 7px 0;
+  border-block: 1px solid rgb(233 201 111 / 80%);
+  background: rgb(0 0 0 / 42%);
+  inline-size: calc(100% - 4px);
+}
+
+.leather :is(.spineTitle, .spineAuthor) {
+  color: #ecd089;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 55%);
+}
+
+/* Cloth: woven texture and a paper label. */
+.cloth .spine {
+  --sheen:
+    linear-gradient(90deg, rgb(0 0 0 / 30%), rgb(255 255 255 / 8%) 40%, rgb(0 0 0 / 30%)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 7%) 0 1px, transparent 1px 3px);
+}
+
+.cloth .titleBox {
+  padding: 6px 0;
+  border: 1px solid rgb(0 0 0 / 30%);
+  border-radius: 1px;
+  background: #efe6d1;
+  inline-size: calc(100% - 6px);
+}
+
+.cloth .spineTitle {
+  color: #2a1d12;
+  font-family: var(--font-body);
+}
+
+/* Paperback: printed straight on the color, in bold sans. */
+.paperback .spine {
+  padding-top: 14px;
+  --sheen: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 22%),
+    rgb(255 255 255 / 12%) 20%,
+    transparent 60%,
+    rgb(0 0 0 / 22%)
+  );
+}
+
+.paperback .spineTitle {
+  font-family: var(--font-body);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* Publisher's mark at the foot. */
+.paperback .spine::after {
+  width: 8px;
+  height: 8px;
+  margin-top: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0.7;
+  content: "";
 }
 
 /* Front cover, on the right side of the book; it turns to the reader when selected. */
@@ -206,10 +316,158 @@
   background-image: linear-gradient(90deg, rgb(0 0 0 / 40%), transparent 10%);
   transform: rotateY(90deg);
   transform-origin: 0 50%;
+  /* It swings over the neighbors, which must stay clickable. */
+  pointer-events: none;
 }
 
 .book:is(:hover, :focus-visible, [aria-current]) .front {
   display: block;
+}
+
+/* The pages seen from above when the book tips out. */
+.lid {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: none;
+  width: 100%;
+  height: var(--d);
+  background:
+    linear-gradient(
+      90deg,
+      var(--binding) 2px,
+      transparent 2px calc(100% - 2px),
+      var(--binding) 0
+    ),
+    repeating-linear-gradient(90deg, #efe5cf 0 1px, #d9ccb0 1px 2px);
+  transform: rotateX(90deg);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.book:is(:hover, :focus-visible, [aria-current]) .lid {
+  display: block;
+}
+
+/* Books lying flat on a pile: the spine reads across, the cover is on top. */
+.lyingSlot {
+  transform: none;
+}
+
+.lying .spine {
+  flex-direction: row;
+  padding: 0 12px 0 18px;
+}
+
+.lying :is(.spineTitle, .spineAuthor) {
+  writing-mode: horizontal-tb;
+}
+
+.lying .spineAuthor {
+  max-width: 34%;
+  max-height: none;
+}
+
+.lying .titleBox {
+  padding: 0 8px;
+  inline-size: auto;
+  block-size: calc(100% - 4px);
+  border-block: 0;
+  border-inline: 1px solid rgb(233 201 111 / 80%);
+}
+
+.lying.cloth .titleBox {
+  border: 1px solid rgb(0 0 0 / 30%);
+}
+
+.lying.leather .spine::before,
+.lying.leather .spine::after {
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: 6px;
+  width: 5px;
+  height: auto;
+  border-block: 0;
+  border-inline: 1px solid rgb(233 201 111 / 70%);
+}
+
+.lying.leather .spine::after {
+  right: 6px;
+  left: auto;
+}
+
+.lying:hover,
+.lying:focus-visible {
+  transform: translate3d(0, -2px, 22px);
+}
+
+.lying[aria-current] {
+  transform: translate3d(0, -30px, calc(var(--d) * 0.7)) rotateX(-58deg);
+}
+
+.lying .front {
+  top: auto;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: var(--d);
+  background-image: linear-gradient(rgb(0 0 0 / 40%), transparent 10%);
+  transform: rotateX(90deg);
+  transform-origin: 50% 100%;
+}
+
+.lying .front img {
+  position: absolute;
+  top: calc((var(--d) - var(--len)) / 2);
+  left: calc((var(--len) - var(--d)) / 2);
+  width: var(--d);
+  height: var(--len);
+  transform: rotate(-90deg);
+}
+
+.lying .lid {
+  display: none !important;
+}
+
+/* A volume the series lacks: an empty place in the row. */
+.missing {
+  position: absolute;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed rgb(255 236 200 / 55%);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  background: rgb(0 0 0 / 18%);
+  color: #ffe9c4;
+  font-size: 11px;
+  writing-mode: vertical-rl;
+}
+
+/* The name of the book under the pointer. */
+.label {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 17rem;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(30 21 14 / 92%);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 40%);
+  color: #fff4e2;
+  font-size: 13px;
+  line-height: 1.25;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.label span,
+.label small {
+  color: #e8d6b8;
 }
 
 .front img {
@@ -252,29 +510,62 @@
   display: none;
 }
 
-/* Brass plate where a new author starts. */
-.plate {
+/* On a lying book the top is its cover board. */
+.lying .top {
+  height: 5px;
+  background: linear-gradient(rgb(255 255 255 / 12%), rgb(0 0 0 / 30%)), var(--binding);
+  box-shadow: none;
+}
+
+/* Engraved brass plate on the top of the case with the number of books. */
+.count {
   position: absolute;
-  bottom: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 112px;
+  z-index: 2;
+  top: 3px;
+  left: 50%;
+  margin: 0;
+  padding: 0 10px;
   border-radius: 2px;
-  background: linear-gradient(90deg, #a87c34, #e2c27a 45%, #a87c34);
-  box-shadow: 2px 3px 4px rgb(0 0 0 / 40%);
+  background: linear-gradient(#f0d58e, #b88a3c 55%, #8e6524);
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 45%),
+    inset 0 0 0 1px rgb(80 50 10 / 55%);
   color: #2b1d0c;
   font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Brass label holder on the edge of the board, where a new author or series starts. */
+.plate {
+  position: absolute;
+  z-index: 1;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  max-width: 13rem;
+  height: 13px;
+  padding: 0 6px;
+  border-radius: 1px;
+  background: linear-gradient(#f0d58e, #b88a3c 55%, #8e6524);
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 45%),
+    inset 0 0 0 1px rgb(80 50 10 / 55%);
+  color: #2b1d0c;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .plate span {
-  max-height: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  writing-mode: vertical-rl;
 }
-
 /* Window light from the left by day, lamp light from the right by night. */
 .light {
   position: absolute;

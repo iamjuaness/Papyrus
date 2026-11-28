@@ -11,30 +11,54 @@ import {
 import { coverUrl, type Book } from "./api";
 import styles from "./Bookcase.module.css";
 import { useCoverColor } from "./coverColor";
-import type { Order } from "./search";
 import {
   binding,
   nearest,
   pack,
   SHELF_HEIGHT,
   windowRange,
+  type Entry,
   type ShelfItem,
 } from "./shelf";
 import { useScroller } from "./useScroller";
 
 /** Side padding inside each shelf, in pixels. */
 const INSET = 14;
+/** Thickness of the board the books stand on. */
+const BOARD = 18;
 
 type Props = {
-  books: Book[];
-  order: Order;
+  entries: Entry[];
+  /** Names the group of an entry; a brass plate starts each group. */
+  plateOf?: (entry: Entry) => string | null;
+  /** Whether the last books may lie flat on a pile. */
+  piled: boolean;
+  /** How many books the case holds, engraved on a plate at the top. */
+  count: string;
   selected: number | null;
   onSelect: (id: number | null) => void;
   onOpen: (book: Book) => void;
 };
 
+const authorsOf = (book: Book) => book.authors.join(", ") || "Autor desconocido";
+
+/** "Gabriel García Márquez" shows as "García Márquez" on a narrow spine. */
+const surname = (book: Book) => {
+  const name = book.authors[0];
+  if (!name) return "";
+  return name.includes(",") ? name.split(",")[0] : name.split(" ").slice(-1)[0];
+};
+
 /** The bookcase of the reference: books on their spines, one click takes one out. */
-export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
+export function Bookcase({
+  entries,
+  plateOf,
+  piled,
+  count,
+  selected,
+  onSelect,
+  onOpen,
+}: Props) {
   const {
     ref,
     scrollTop,
@@ -44,28 +68,30 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
   } = useScroller(SHELF_HEIGHT / 4);
   const width = viewWidth - INSET * 2;
   const shelves = useMemo(
-    () =>
-      width > 0
-        ? pack(
-            books,
-            width,
-            order === "author" ? (b) => b.authors[0] ?? "Autor desconocido" : undefined,
-          )
-        : [],
-    [books, width, order],
+    () => (width > 0 ? pack(entries, width, plateOf, piled) : []),
+    [entries, width, plateOf, piled],
   );
-  /** Shelf and horizontal center of each book, for moving with the arrow keys. */
+  const books = useMemo(
+    () => entries.filter((e): e is Book => !("kind" in e)),
+    [entries],
+  );
+  /** Shelf and place of each book, for the arrow keys and the label. */
   const places = useMemo(() => {
-    const map = new Map<number, { shelf: number; x: number }>();
+    const map = new Map<
+      number,
+      { shelf: number; item: Extract<ShelfItem, { kind: "book" | "lying" }> }
+    >();
     shelves.forEach((items, shelf) => {
       for (const item of items)
-        if (item.kind === "book")
-          map.set(item.book.id, { shelf, x: item.x + item.width / 2 });
+        if (item.kind === "book" || item.kind === "lying")
+          map.set(item.book.id, { shelf, item });
     });
     return map;
   }, [shelves]);
 
   const [active, setActive] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [focused, setFocused] = useState<number | null>(null);
   const current =
     [active, selected].find((id) => id !== null && places.has(id)) ?? books[0]?.id;
   const focusNext = useRef<number | null>(null);
@@ -105,7 +131,7 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
     const place = places.get(current);
     const across = (step: number) =>
       place && shelves[place.shelf + step]
-        ? nearest(shelves[place.shelf + step], place.x)?.id
+        ? nearest(shelves[place.shelf + step], place.item.x + place.item.width / 2)?.id
         : undefined;
     const target: Record<string, number | undefined> = {
       ArrowLeft: books[index - 1]?.id,
@@ -128,8 +154,15 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
   const currentShown =
     shelfOfCurrent !== undefined && shelfOfCurrent >= first && shelfOfCurrent < last;
 
+  // The name of the book under the pointer, or focused, floats above it.
+  const named = hovered ?? focused;
+  const label = named !== null && named !== selected ? places.get(named) : undefined;
+
   return (
     <div className={styles.case}>
+      <p className={styles.count} role="status">
+        {count}
+      </p>
       <div
         ref={ref}
         className={styles.scroller}
@@ -138,6 +171,11 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
         // Reachable with Tab while the book to focus is scrolled out of the rendered rows.
         tabIndex={currentShown ? undefined : 0}
         onKeyDown={onKeyDown}
+        onFocus={(event) => {
+          const id = Number((event.target as HTMLElement).dataset.book);
+          setFocused(id || null);
+        }}
+        onBlur={() => setFocused(null)}
       >
         <div style={{ height: first * SHELF_HEIGHT }} />
         {shelves.slice(first, last).map((items, i) => {
@@ -149,9 +187,21 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
                   <li
                     key={`plate-${item.x}`}
                     className={styles.plate}
-                    style={{ left: INSET + item.x, width: item.width }}
+                    style={{ left: INSET + item.x }}
                   >
                     <span>{item.label}</span>
+                  </li>
+                ) : item.kind === "missing" ? (
+                  <li
+                    key={`missing-${item.series}-${item.index}`}
+                    className={styles.missing}
+                    style={{
+                      left: INSET + item.x,
+                      width: item.width,
+                      height: item.height,
+                    }}
+                  >
+                    <span>Falta el {item.index}</span>
                   </li>
                 ) : (
                   <ShelfBook
@@ -161,6 +211,7 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
                     focusable={item.book.id === current}
                     selected={item.book.id === selected}
                     onPick={pick}
+                    onHover={setHovered}
                   />
                 ),
               )}
@@ -168,6 +219,33 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
           );
         })}
         <div style={{ height: (shelves.length - last) * SHELF_HEIGHT }} />
+        {label && (
+          <div
+            className={styles.label}
+            aria-hidden="true"
+            style={{
+              left: INSET + label.item.x + label.item.width / 2,
+              top:
+                label.shelf * SHELF_HEIGHT +
+                SHELF_HEIGHT -
+                BOARD -
+                (label.item.kind === "lying"
+                  ? label.item.bottom + label.item.height
+                  : label.item.height) -
+                14,
+            }}
+          >
+            <strong>{label.item.book.title}</strong>
+            <span>{authorsOf(label.item.book)}</span>
+            {label.item.book.series && (
+              <small>
+                {label.item.book.series}
+                {label.item.book.seriesIndex !== null &&
+                  ` · ${label.item.book.seriesIndex}`}
+              </small>
+            )}
+          </div>
+        )}
       </div>
       <div className={styles.light} aria-hidden="true" />
     </div>
@@ -175,12 +253,13 @@ export function Bookcase({ books, order, selected, onSelect, onOpen }: Props) {
 }
 
 type BookProps = {
-  item: Extract<ShelfItem, { kind: "book" }>;
+  item: Extract<ShelfItem, { kind: "book" | "lying" }>;
   /** Middle of the shelf, where the eye is. */
   middle: number;
   focusable: boolean;
   selected: boolean;
   onPick: (book: Book) => void;
+  onHover: (id: number | null) => void;
 };
 
 /** One book; memoized so scrolling renders only the shelves that come into view. */
@@ -190,42 +269,70 @@ const ShelfBook = memo(function ShelfBook({
   focusable,
   selected,
   onPick,
+  onHover,
 }: BookProps) {
-  const { book, x, width, height, lean } = item;
+  const { book, x, width, height } = item;
+  const lying = item.kind === "lying";
   const cover = useCoverColor(book.coverPath);
   const look = binding(book.id, cover);
-  const authors = book.authors.join(", ") || "Autor desconocido";
+  const authors = authorsOf(book);
+  // A lying book shows its spine across; a standing one, along its height.
+  const length = lying ? width : height;
+  const thickness = lying ? height : width;
   const style = {
     left: INSET + x,
     width,
     height,
-    "--d": `${Math.round(height * 0.68)}px`,
-    "--lean": selected ? "0deg" : `${lean}deg`,
+    bottom: BOARD + (lying ? item.bottom : 0),
+    "--d": `${Math.round(length * 0.68)}px`,
+    "--len": `${length}px`,
+    "--lean": selected || lying ? "0deg" : `${-item.lean}deg`,
     // Page edges lean toward the eye: up to 40° at the ends of the shelf.
     "--skew": `${(((x + width / 2 - middle) / middle) * 40).toFixed(1)}deg`,
-    zIndex: selected ? 2 : undefined,
+    // Books pushed a little deeper catch less light.
+    "--depth": (0.12 * Math.round(4 * Math.abs(Math.sin(book.id * 12.9898)))) / 4,
     "--binding": look.color,
     "--ink": look.ink,
   } as CSSProperties;
+  // The title shrinks to fit the spine, and wraps on a thick one, before it is cut short.
+  const withAuthor = thickness >= 26;
+  const room =
+    length - 40 - (withAuthor ? 46 : 0) - (look.finish === "paperback" ? 4 : 16);
+  const wide = book.title.length * 0.56;
+  const lines = thickness >= 34 && wide * 12 > room ? 2 : 1;
+  const fontSize = Math.max(
+    9,
+    Math.min(15, ((thickness - 8) / lines) * 0.8, (room * lines) / wide),
+  );
+  const title = (
+    <span
+      className={`${styles.spineTitle} ${lines > 1 ? styles.twoLines : ""}`}
+      style={{ fontSize }}
+    >
+      {book.title}
+    </span>
+  );
 
   return (
-    <li className={styles.slot} style={style}>
+    <li
+      className={`${styles.slot} ${lying ? styles.lyingSlot : ""}`}
+      style={style}
+      data-selected={selected || undefined}
+      onPointerEnter={() => onHover(book.id)}
+      onPointerLeave={() => onHover(null)}
+    >
       <button
         type="button"
         data-book={book.id}
         tabIndex={focusable ? 0 : -1}
-        className={`${styles.book} ${look.cloth ? styles.cloth : styles.leather}`}
+        className={`${styles.book} ${styles[look.finish]} ${lying ? styles.lying : ""}`}
         aria-current={selected || undefined}
         aria-label={`${book.title}, ${authors}${book.available ? "" : ", no disponible"}`}
         onClick={() => onPick(book)}
       >
         <span className={styles.spine}>
-          <span
-            className={styles.spineTitle}
-            style={{ fontSize: Math.min(14, width * 0.48) }}
-          >
-            {book.title}
-          </span>
+          <span className={styles.titleBox}>{title}</span>
+          {withAuthor && <span className={styles.spineAuthor}>{surname(book)}</span>}
         </span>
         <span className={styles.front}>
           {selected &&
@@ -239,16 +346,17 @@ const ShelfBook = memo(function ShelfBook({
             ))}
         </span>
         <span className={styles.top} />
+        <span className={styles.lid} />
       </button>
     </li>
   );
 });
 
 /** The blurred room behind the bookcase: window, plant, armchair and lamp. */
-export function Room() {
+export function Room({ className }: { className?: string }) {
   return (
     <svg
-      className={styles.room}
+      className={`${styles.room} ${className ?? ""}`}
       viewBox="0 0 1600 1000"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"

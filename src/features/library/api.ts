@@ -29,6 +29,8 @@ export type Book = {
   addedAt: number;
   /** File size in bytes. */
   size: number;
+  /** File type, from its extension: epub, pdf, mobi, azw3, fb2, fbz, cbz, txt or md. */
+  format: string;
 };
 
 export type Folder = { id: number; path: string; available: boolean };
@@ -60,7 +62,8 @@ export type Metadata = {
   isbn: string | null;
 };
 
-export type Details = { meta: Metadata; hasBackup: boolean };
+/** `writable`: edits go into the file; otherwise they stay in Papyrus only. */
+export type Details = { meta: Metadata; hasBackup: boolean; writable: boolean };
 
 export async function loadLibrary(): Promise<Library> {
   const [books, folders, errors, authors, collections] = await Promise.all([

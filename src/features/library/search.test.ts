@@ -20,6 +20,7 @@ const book = (title: string, author: string, extra: Partial<Book> = {}): Book =>
   lastRead: null,
   addedAt: next,
   size: 300_000,
+  format: "epub",
   ...extra,
 });
 

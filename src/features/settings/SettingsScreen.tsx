@@ -1,5 +1,7 @@
 import type { ThemeChoice } from "../../themes/theme";
-import type { Folder } from "../library/api";
+import type { Library } from "../library/api";
+import { AuthorsScreen, CollectionsScreen } from "../library/Organize";
+import type { Filter } from "../library/search";
 
 const THEMES: Record<ThemeChoice, string> = {
   day: "Sala de día",
@@ -9,7 +11,9 @@ const THEMES: Record<ThemeChoice, string> = {
 
 type Props = {
   theme: ThemeChoice;
-  folders: Folder[];
+  library: Library | null;
+  act: (action: () => Promise<void>) => Promise<boolean>;
+  onFilter: (filter: Filter) => void;
   onThemeChange: (theme: ThemeChoice) => void;
   onAddFolder: () => void;
   onRemoveFolder: (id: number) => void;
@@ -18,15 +22,17 @@ type Props = {
 
 export function SettingsScreen({
   theme,
-  folders,
+  library,
+  act,
+  onFilter,
   onThemeChange,
   onAddFolder,
   onRemoveFolder,
   onRescan,
 }: Props) {
+  const folders = library?.folders ?? [];
   return (
     <section>
-      <h2>Ajustes</h2>
       <fieldset>
         <legend>Tema</legend>
         {(Object.keys(THEMES) as ThemeChoice[]).map((id) => (
@@ -64,6 +70,14 @@ export function SettingsScreen({
       <button type="button" onClick={onRescan}>
         Volver a escanear
       </button>
+      {library && (
+        <>
+          <h3>Colecciones</h3>
+          <CollectionsScreen library={library} act={act} onFilter={onFilter} />
+          <h3>Autores</h3>
+          <AuthorsScreen authors={library.authors} act={act} onFilter={onFilter} />
+        </>
+      )}
     </section>
   );
 }

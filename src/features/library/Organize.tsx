@@ -4,70 +4,13 @@ import {
   deleteCollection,
   mergeAuthors,
   setAuthorSort,
-  STATUSES,
   type Author,
-  type Book,
   type Library,
 } from "./api";
 import styles from "./LibraryScreen.module.css";
-import { genres, groupSeries, type Filter } from "./search";
+import type { Filter } from "./search";
 
 type Act = (action: () => Promise<void>) => Promise<boolean>;
-
-export function SeriesScreen({
-  books,
-  onOpen,
-}: {
-  books: Book[];
-  onOpen: (b: Book) => void;
-}) {
-  const series = groupSeries(books);
-  if (series.length === 0) {
-    return <p>Ningún libro tiene saga todavía. Puedes indicarla al editar un libro.</p>;
-  }
-  return (
-    <section aria-label="Sagas" className={styles.list}>
-      {series.map((saga) => (
-        <article key={saga.name} className={styles.saga}>
-          <h2>{saga.name}</h2>
-          <p className={styles.detail}>
-            {saga.books.length} {saga.books.length === 1 ? "libro" : "libros"} · leído{" "}
-            {Math.round(saga.progress * 100)} %
-          </p>
-          <progress
-            max={1}
-            value={saga.progress}
-            aria-label={`Progreso de ${saga.name}`}
-          />
-          {saga.missing.length > 0 && (
-            <p className={styles.gap} role="note">
-              Te {saga.missing.length === 1 ? "falta el tomo" : "faltan los tomos"}{" "}
-              {saga.missing.join(", ")}
-            </p>
-          )}
-          <ol>
-            {saga.books.map((book) => (
-              <li key={book.id}>
-                <span className={styles.index}>{book.seriesIndex ?? "–"}</span>
-                <button
-                  type="button"
-                  className={styles.link}
-                  disabled={!book.available}
-                  onClick={() => onOpen(book)}
-                >
-                  {book.title}
-                </button>
-                {book.status !== "unread" && (
-                  <small className={styles.detail}> · {STATUSES[book.status]}</small>
-                )}
-              </li>
-            ))}
-          </ol>
-        </article>
-      ))}
-    </section>
-  );
-}
 
 export function AuthorsScreen({
   authors,
@@ -82,7 +25,7 @@ export function AuthorsScreen({
     <section aria-label="Autores">
       <p className={styles.hint}>
         El nombre ordenable decide el orden por autor. Fusionar une variantes de un nombre
-        («J. Cortázar» y «Julio Cortázar»); se recuerda al volver a escanear.
+        (Â«J. CortÃ¡zarÂ» y Â«Julio CortÃ¡zarÂ»); se recuerda al volver a escanear.
       </p>
       <table className={styles.table}>
         <thead>
@@ -155,7 +98,7 @@ function AuthorRow({
           value={into}
           onChange={(e) => setInto(e.target.value)}
         >
-          <option value="">—</option>
+          <option value="">â€”</option>
           {others.map((other) => (
             <option key={other.id} value={other.id}>
               {other.name}
@@ -167,37 +110,11 @@ function AuthorRow({
             type="button"
             onClick={() => void act(() => mergeAuthors(author.id, target.id))}
           >
-            Unir en «{target.name}»
+            Unir en Â«{target.name}Â»
           </button>
         )}
       </td>
     </tr>
-  );
-}
-
-export function GenresScreen({
-  books,
-  onFilter,
-}: {
-  books: Book[];
-  onFilter: (filter: Filter) => void;
-}) {
-  const list = genres(books);
-  if (list.length === 0) {
-    return (
-      <p>Ningún libro tiene géneros o etiquetas. Puedes añadirlos al editar un libro.</p>
-    );
-  }
-  return (
-    <ul aria-label="Categorías" className={styles.chips}>
-      {list.map(([genre, count]) => (
-        <li key={genre}>
-          <button type="button" onClick={() => onFilter({ genre })}>
-            {genre} <small>{count}</small>
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -222,8 +139,8 @@ export function CollectionsScreen({
         }}
       >
         <input
-          aria-label="Nombre de la colección"
-          placeholder="Nueva colección"
+          aria-label="Nombre de la colecciÃ³n"
+          placeholder="Nueva colecciÃ³n"
           maxLength={100}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -233,7 +150,7 @@ export function CollectionsScreen({
         </button>
       </form>
       <p className={styles.hint}>
-        Añade libros a una colección desde «Editar» en cada libro.
+        AÃ±ade libros a una colecciÃ³n desde Â«EditarÂ» en cada libro.
       </p>
       <ul className={styles.list}>
         {library.collections.map((collection) => (
@@ -251,11 +168,11 @@ export function CollectionsScreen({
                 type="button"
                 onClick={() => void act(() => deleteCollection(collection.id))}
               >
-                Sí, borrar la colección (los libros se quedan)
+                SÃ­, borrar la colecciÃ³n (los libros se quedan)
               </button>
             ) : (
               <button type="button" onClick={() => setDeleting(collection.id)}>
-                Borrar…
+                Borrarâ€¦
               </button>
             )}
           </li>
