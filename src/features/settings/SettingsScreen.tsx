@@ -1,15 +1,16 @@
-import type { Theme } from "../../themes/theme";
+import type { ThemeChoice } from "../../themes/theme";
 import type { Folder } from "../library/api";
 
-const THEMES: Record<Theme, string> = {
+const THEMES: Record<ThemeChoice, string> = {
   day: "Sala de día",
   night: "Sala nocturna",
+  auto: "Según la hora",
 };
 
 type Props = {
-  theme: Theme;
+  theme: ThemeChoice;
   folders: Folder[];
-  onThemeChange: (theme: Theme) => void;
+  onThemeChange: (theme: ThemeChoice) => void;
   onAddFolder: () => void;
   onRemoveFolder: (id: number) => void;
   onRescan: () => void;
@@ -28,7 +29,7 @@ export function SettingsScreen({
       <h2>Ajustes</h2>
       <fieldset>
         <legend>Tema</legend>
-        {(Object.keys(THEMES) as Theme[]).map((id) => (
+        {(Object.keys(THEMES) as ThemeChoice[]).map((id) => (
           <label key={id}>
             <input
               type="radio"

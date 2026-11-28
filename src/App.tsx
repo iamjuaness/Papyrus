@@ -1,11 +1,11 @@
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import styles from "./App.module.css";
 import type { Book } from "./features/library/api";
 import { LibraryScreen } from "./features/library/LibraryScreen";
 import { ReaderScreen } from "./features/reader/ReaderScreen";
 import { useLibrary } from "./features/library/useLibrary";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
-import { initialTheme } from "./themes/theme";
+import { initialTheme, resolveTheme } from "./themes/theme";
 
 /** Sections that arrive with organization in 0.5. */
 const COMING_SOON = ["Categorías", "Autores", "Favoritos"];
@@ -15,21 +15,28 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(true);
   const [query, setQuery] = useState("");
   const { library, error, addFolder, removeFolder, rescan } = useLibrary();
-  const [theme, setTheme] = useState(() =>
+  const [themeChoice, setThemeChoice] = useState(() =>
     initialTheme(
       localStorage.getItem("theme"),
       matchMedia("(prefers-color-scheme: dark)").matches,
     ),
   );
+  const [hour, setHour] = useState(() => new Date().getHours());
+  const theme = resolveTheme(themeChoice, hour);
 
   const [reading, setReading] = useState<Book | null>(null);
   const closeBook = useCallback(() => setReading(null), []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setHour(new Date().getHours()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  if (reading) return <ReaderScreen book={reading} onClose={closeBook} />;
+  if (reading) return <ReaderScreen book={reading} theme={theme} onClose={closeBook} />;
 
   return (
     <div className={styles.shell}>
@@ -94,11 +101,11 @@ export default function App() {
           )}
           {screen === "settings" && (
             <SettingsScreen
-              theme={theme}
+              theme={themeChoice}
               folders={library?.folders ?? []}
               onThemeChange={(next) => {
                 localStorage.setItem("theme", next);
-                setTheme(next);
+                setThemeChoice(next);
               }}
               onAddFolder={addFolder}
               onRemoveFolder={removeFolder}
