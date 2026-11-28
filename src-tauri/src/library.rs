@@ -43,6 +43,8 @@ pub struct Book {
     pub progress: Option<f64>,
     pub last_read: Option<i64>,
     pub added_at: i64,
+    /// File size in bytes, which the shelf turns into the thickness of the spine.
+    pub size: i64,
 }
 
 #[derive(Serialize)]
@@ -145,7 +147,8 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
     )?;
     let mut statement = conn.prepare(
         "SELECT b.id, b.title, b.subjects, b.series, b.series_index, b.cover, b.status,
-                b.favorite, b.added_at, p.fraction, p.updated_at, f.folder_id, f.missing
+                b.favorite, b.added_at, p.fraction, p.updated_at, f.folder_id, f.missing,
+                f.size
          FROM books b JOIN book_files f ON f.book_id = b.id
          LEFT JOIN progress p ON p.book_id = b.id
          ORDER BY b.id",
@@ -173,6 +176,7 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
                 added_at: row.get(8)?,
                 progress: row.get(9)?,
                 last_read: row.get(10)?,
+                size: row.get(13)?,
             });
         }
         let folder: i64 = row.get(11)?;
