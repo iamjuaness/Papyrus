@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0] - 2026-11-27
+
+### Añadido
+- Vista Estantería: un mueble de roble con los libros de lomo, en una sala con ventana, planta y sillón; de noche, a la luz de una lámpara.
+- Lomos de cuero o tela con bandas doradas y título vertical. El color sale de la portada y el grosor de la extensión; el último libro de cada estante se inclina si le sobra sitio.
+- Al pasar el ratón el libro asoma; al elegirlo sale del estante y gira para mostrar la portada, y un segundo clic lo abre.
+- Barra con el progreso del libro elegido y botón "Modo lector" para seguir con el último libro abierto.
+- Placas en el estante al ordenar por autor.
+- Vista Portadas, con los libros algo girados, y vista Catálogo, una tabla sin adornos.
+- La estantería se recorre con el teclado: flechas, Inicio, Fin, Intro para elegir y abrir y Escape para devolver el libro.
+
+### Cambiado
+- Las tres vistas muestran solo lo que está en pantalla, así que 5.000 libros se recorren con fluidez.
+
 ## [0.5.0] - 2026-11-27
 
 ### Añadido

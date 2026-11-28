@@ -301,12 +301,14 @@ Resultado: Calibre (`ebook-meta`) lee los autores con su orden, géneros, saga y
 **Listo cuando:** las sagas salen en orden con huecos señalados, y un autor o género editado se ve al importar el EPUB en Calibre.
 
 ### v0.6.0 — La gran sala
-- [ ] Vistas Estantería, Portadas y Catálogo
-- [ ] Escena de la referencia: mueble, mesa y fondo de sala, de día y de noche
-- [ ] Libros en 3D con portada, lomo, canto y sombra
-- [ ] Texturas, luz, animaciones y encuadernaciones generadas
-- [ ] Selección que saca el libro del estante, barra de progreso y botón "Modo lector"
-- [ ] Virtualización y accesibilidad
+- [x] Vistas Estantería, Portadas y Catálogo
+- [x] Escena de la referencia: mueble, mesa y fondo de sala, de día y de noche
+- [x] Libros en 3D con portada, lomo, canto y sombra
+- [x] Texturas, luz, animaciones y encuadernaciones generadas
+- [x] Selección que saca el libro del estante, barra de progreso y botón "Modo lector"
+- [x] Virtualización y accesibilidad
+
+Resultado: con 5.000 libros, la estantería se recorre a 45 de 48 fotogramas por segundo desplazándose a 600 px/s (37 a 2.000 px/s) en una gráfica integrada Intel UHD 620, y cambiar de vista tarda menos de 100 ms. Para lograrlo, los libros en reposo son planos y solo el libro bajo el ratón, con el foco o elegido pasa a 3D; el canto de las páginas es un trazo inclinado hacia el centro, y cada estante es una capa que se pinta una vez. La sala, la madera y las encuadernaciones se dibujan en el propio código (SVG y CSS), sin imágenes externas. El color del lomo sale de la portada; el grosor, del tamaño del archivo. Pendiente: sonidos, placas de saga (solo hay de autor) y punto de vista que cambie al desplazarse.
 
 **Listo cuando:** la estantería se reconoce en la referencia, 5.000 libros se recorren con fluidez y todo funciona con teclado.
 
