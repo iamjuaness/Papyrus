@@ -1,0 +1,423 @@
+/* Oak grain drawn once from noise; no image files to license. */
+.case {
+  --oak: #ba8452;
+  --oak-back: #8b5a32;
+  --grain-h: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.003 0.16' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0 0.03 0.9 0 0 0 -0.28'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --grain-v: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='900'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.16 0.003' numOctaves='3' seed='9'/><feColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0 0.03 0.9 0 0 0 -0.28'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: min(100%, 72rem);
+  margin: 0 auto;
+  padding: 22px 24px 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--grain-v), var(--oak);
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 18%),
+    0 24px 40px rgb(0 0 0 / 40%);
+}
+
+:global(:root[data-theme="night"]) .case {
+  --oak: #6e4a2b;
+  --oak-back: #4a2f1a;
+}
+
+/*
+ * The back panel stays behind a transparent scroller: a background or inset shadow on the
+ * scroller itself makes the browser repaint every shelf on each scrolled frame.
+ */
+.case::before {
+  position: absolute;
+  inset: 22px 24px 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 28%),
+      transparent 5%,
+      transparent 95%,
+      rgb(0 0 0 / 32%)
+    ),
+    var(--grain-h), var(--oak-back);
+  box-shadow: inset 0 12px 18px rgb(0 0 0 / 40%);
+  content: "";
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  overflow: hidden auto;
+  scrollbar-color: rgb(0 0 0 / 35%) transparent;
+  scrollbar-width: thin;
+}
+
+.scroller:focus-visible {
+  outline-offset: -3px;
+}
+
+.shelf {
+  position: relative;
+  height: 236px;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(rgb(0 0 0 / 38%), transparent 30px);
+  list-style: none;
+  /* Its own layer, painted once: repainting spines while scrolling halves the frame rate. */
+  will-change: transform;
+}
+
+/* The board the books stand on. */
+.shelf::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  background:
+    linear-gradient(rgb(255 255 255 / 16%), transparent 3px, rgb(0 0 0 / 24%)),
+    var(--grain-h), var(--oak);
+  box-shadow: 0 6px 10px rgb(0 0 0 / 35%);
+  content: "";
+}
+
+/*
+ * Books at rest are flat: hundreds of 3D layers make scrolling stutter. Only the book under
+ * the pointer, focused or selected turns 3D, with its own perspective.
+ */
+.slot {
+  position: absolute;
+  bottom: 18px;
+  transform: rotate(var(--lean));
+  transform-origin: 100% 100%;
+  transition: transform 300ms ease;
+  perspective: 1400px;
+}
+
+.slot:is(:hover, :focus-within) {
+  z-index: 1;
+}
+
+.book {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  transform-origin: 50% 50% calc(var(--d) / -2);
+  transition: transform 220ms ease;
+}
+
+.book:is(:hover, :focus-visible, [aria-current]) {
+  transform-style: preserve-3d;
+}
+
+.book:hover,
+.book:focus-visible {
+  transform: translate3d(0, -8px, 18px);
+}
+
+.book[aria-current] {
+  transform: translate3d(0, -20px, calc(var(--d) * 1.5)) rotateY(-58deg) rotateZ(-4deg);
+  transition-duration: 420ms;
+}
+
+.spine {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 24px 0;
+  background-color: var(--binding);
+  /* Hard shadows only: blurred ones are slow to paint on hundreds of spines. */
+  box-shadow: 2px 0 0 rgb(0 0 0 / 30%);
+}
+
+.leather .spine {
+  border-radius: 3px 3px 1px 1px;
+  background-image: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 45%),
+    rgb(255 255 255 / 16%) 28%,
+    rgb(255 255 255 / 4%) 55%,
+    rgb(0 0 0 / 38%)
+  );
+}
+
+/* Gilt bands across the leather. */
+.leather .spine::before,
+.leather .spine::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-block: 1px solid color-mix(in srgb, var(--ink) 75%, transparent);
+  content: "";
+}
+
+.leather .spine::before {
+  top: 10px;
+}
+
+.leather .spine::after {
+  bottom: 10px;
+}
+
+.cloth .spine {
+  background-image:
+    linear-gradient(90deg, rgb(0 0 0 / 30%), rgb(255 255 255 / 8%) 40%, rgb(0 0 0 / 30%)),
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 6%) 0 1px, transparent 1px 3px);
+}
+
+.spineTitle {
+  max-height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 30%);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.cloth .spineTitle {
+  font-family: var(--font-body);
+  letter-spacing: 0.02em;
+}
+
+/* Front cover, on the right side of the book; it turns to the reader when selected. */
+.front {
+  position: absolute;
+  top: 0;
+  /* Hidden behind the next book until it comes out; one layer less per book. */
+  display: none;
+  left: 100%;
+  width: var(--d);
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--binding);
+  background-image: linear-gradient(90deg, rgb(0 0 0 / 40%), transparent 10%);
+  transform: rotateY(90deg);
+  transform-origin: 0 50%;
+}
+
+.book:is(:hover, :focus-visible, [aria-current]) .front {
+  display: block;
+}
+
+.front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.made {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 18px 10px;
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Page edges seen from a little above, drawn flat and slanted toward the middle. */
+.top {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 7px;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 10%), rgb(0 0 0 / 55%)),
+    repeating-linear-gradient(90deg, #efe5cf 0 1px, #d6c8ab 1px 2px);
+  box-shadow:
+    inset 2px 0 var(--binding),
+    inset -2px 0 var(--binding);
+  transform: skewX(var(--skew));
+  transform-origin: 50% 100%;
+}
+
+.book:is(:hover, :focus-visible, [aria-current]) .top {
+  display: none;
+}
+
+/* Brass plate where a new author starts. */
+.plate {
+  position: absolute;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 112px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #a87c34, #e2c27a 45%, #a87c34);
+  box-shadow: 2px 3px 4px rgb(0 0 0 / 40%);
+  color: #2b1d0c;
+  font-size: 11px;
+}
+
+.plate span {
+  max-height: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* Window light from the left by day, lamp light from the right by night. */
+.light {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(255 244 214 / 14%),
+    transparent 45%,
+    rgb(30 15 0 / 14%)
+  );
+  pointer-events: none;
+}
+
+:global(:root[data-theme="night"]) .light {
+  background: radial-gradient(circle at 100% 0, rgb(255 180 90 / 16%), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .book {
+    transition: none;
+  }
+}
+
+/* The room. */
+.room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wall {
+  fill: #dccbb0;
+}
+
+.window {
+  fill: #fffaf0;
+}
+
+.frame {
+  fill: none;
+  stroke: #f1e7d8;
+  stroke-width: 16;
+}
+
+.beam {
+  fill: rgb(255 248 225 / 35%);
+}
+
+.sill {
+  fill: #efe3cf;
+}
+
+.leaf {
+  fill: #6c8a4a;
+}
+
+.pot {
+  fill: #b8673f;
+}
+
+.chair {
+  fill: #9c968d;
+}
+
+.blanket {
+  fill: #ece4d6;
+}
+
+.sideTable {
+  fill: #8a5b36;
+}
+
+.mug {
+  fill: #e7a26a;
+}
+
+.lampPole {
+  stroke: #3b2f25;
+  stroke-width: 8;
+}
+
+.lampShade {
+  fill: #e9dcc4;
+}
+
+.glowStop {
+  stop-color: #ffb35c;
+}
+
+.glow {
+  opacity: 0;
+}
+
+:global(:root[data-theme="night"]) .wall {
+  fill: #2b1f17;
+}
+
+:global(:root[data-theme="night"]) .window {
+  fill: #1a2436;
+}
+
+:global(:root[data-theme="night"]) .frame {
+  stroke: #3a2e24;
+}
+
+:global(:root[data-theme="night"]) .beam {
+  fill: transparent;
+}
+
+:global(:root[data-theme="night"]) .sill {
+  fill: #3b2d22;
+}
+
+:global(:root[data-theme="night"]) .leaf {
+  fill: #2d3b22;
+}
+
+:global(:root[data-theme="night"]) .pot {
+  fill: #4a2a1a;
+}
+
+:global(:root[data-theme="night"]) .chair {
+  fill: #3a3631;
+}
+
+:global(:root[data-theme="night"]) .blanket {
+  fill: #5a5248;
+}
+
+:global(:root[data-theme="night"]) .sideTable {
+  fill: #3a2617;
+}
+
+:global(:root[data-theme="night"]) .mug {
+  fill: #7a5034;
+}
+
+:global(:root[data-theme="night"]) .lampShade {
+  fill: #ffcf88;
+}
+
+:global(:root[data-theme="night"]) .glow {
+  opacity: 0.55;
+}

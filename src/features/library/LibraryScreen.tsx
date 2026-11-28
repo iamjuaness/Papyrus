@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   coverUrl,
   setFavorite,
@@ -7,9 +7,25 @@ import {
   type Library,
   type Status,
 } from "./api";
+import { Bookcase, Room } from "./Bookcase";
 import { BookEditor } from "./BookEditor";
 import styles from "./LibraryScreen.module.css";
 import { genres, ORDERS, searchBooks, type Filter, type Order } from "./search";
+import { windowRange } from "./shelf";
+import { useScroller } from "./useScroller";
+
+type View = "shelf" | "covers" | "catalog";
+
+const VIEWS: Record<View, string> = {
+  shelf: "Estantería",
+  covers: "Portadas",
+  catalog: "Catálogo",
+};
+
+const savedView = (): View => {
+  const view = localStorage.getItem("library.view");
+  return view === "covers" || view === "catalog" ? view : "shelf";
+};
 
 type Props = {
   library: Library;
@@ -32,10 +48,26 @@ export function LibraryScreen({
 }: Props) {
   const { books, folders, errors, authors, collections } = library;
   const [order, setOrder] = useState<Order>("title");
+  const [view, setView] = useState<View>(savedView);
   const [editing, setEditing] = useState<number | null>(null);
-  const sortNames = new Map(authors.map((a) => [a.name, a.sortName]));
-  const found = searchBooks(books, query, filter, order, sortNames);
+  const [selected, setSelected] = useState<number | null>(null);
+  // Memoized so the shelf keeps its layout while a book is selected.
+  const found = useMemo(
+    () =>
+      searchBooks(
+        books,
+        query,
+        filter,
+        order,
+        new Map(authors.map((a) => [a.name, a.sortName])),
+      ),
+    [books, query, filter, order, authors],
+  );
   const edited = books.find((b) => b.id === editing);
+  const chosen = found.find((b) => b.id === selected);
+  const last = books
+    .filter((b) => b.available && b.lastRead !== null)
+    .sort((a, b) => (b.lastRead ?? 0) - (a.lastRead ?? 0))[0];
 
   if (folders.length === 0) {
     return (
@@ -51,16 +83,30 @@ export function LibraryScreen({
 
   const pick = <K extends keyof Filter>(key: K, value: Filter[K]) =>
     onFilter({ ...filter, [key]: value });
+  const favorite = (book: Book) => void act(() => setFavorite(book.id, !book.favorite));
+  const choose = (next: View) => {
+    localStorage.setItem("library.view", next);
+    setView(next);
+  };
 
   return (
-    <section aria-label="Libros">
+    <section
+      aria-label="Libros"
+      className={`${styles.library} ${view === "shelf" ? styles.scene : ""}`}
+    >
+      {view === "shelf" && (
+        <>
+          <Room />
+          <div className={styles.table} aria-hidden="true" />
+        </>
+      )}
       {folders.some((folder) => !folder.available) && (
-        <p role="status">
+        <p role="status" className={styles.notice}>
           Hay carpetas que no están disponibles. Sus libros reaparecerán al conectarlas.
         </p>
       )}
       {errors.length > 0 && (
-        <details className={styles.errors}>
+        <details className={`${styles.errors} ${styles.notice}`}>
           <summary>Archivos que no se pudieron leer: {errors.length}</summary>
           <ul>
             {errors.map((error) => (
@@ -75,6 +121,18 @@ export function LibraryScreen({
       )}
 
       <div className={styles.filters} role="group" aria-label="Filtros">
+        <div className={styles.views} role="group" aria-label="Vista">
+          {Object.entries(VIEWS).map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => choose(id as View)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         {filter.author && (
           <button type="button" onClick={() => pick("author", undefined)}>
             Autor: {filter.author} ✕
@@ -141,19 +199,87 @@ export function LibraryScreen({
         </select>
       </div>
 
-      {books.length === 0 && <p>Todavía no hay libros EPUB en tus carpetas.</p>}
-      {books.length > 0 && found.length === 0 && <p>Ningún libro coincide.</p>}
-      <ul className={styles.grid}>
-        {found.map((book) => (
-          <BookCard
-            key={book.id}
-            book={book}
-            onOpen={() => onOpen(book)}
-            onEdit={() => setEditing(book.id)}
-            onFavorite={() => void act(() => setFavorite(book.id, !book.favorite))}
-          />
-        ))}
-      </ul>
+      {books.length === 0 && (
+        <p className={styles.notice}>Todavía no hay libros EPUB en tus carpetas.</p>
+      )}
+      {books.length > 0 && found.length === 0 && (
+        <p className={styles.notice}>Ningún libro coincide.</p>
+      )}
+      {view === "shelf" && (
+        <Bookcase
+          books={found}
+          order={order}
+          selected={chosen?.id ?? null}
+          onSelect={setSelected}
+          onOpen={onOpen}
+        />
+      )}
+      {view === "covers" && (
+        <CoverGrid
+          books={found}
+          onOpen={onOpen}
+          onEdit={(b) => setEditing(b.id)}
+          onFavorite={favorite}
+        />
+      )}
+      {view === "catalog" && (
+        <Catalog
+          books={found}
+          onOpen={onOpen}
+          onEdit={(b) => setEditing(b.id)}
+          onFavorite={favorite}
+        />
+      )}
+
+      <footer className={styles.bar}>
+        <div className={styles.chosen} role="status">
+          {view === "shelf" && chosen && (
+            <>
+              <span className={styles.chosenTitle}>
+                {chosen.title}
+                {!chosen.available && " · No disponible"}
+              </span>
+              <span>Progreso: {Math.round((chosen.progress ?? 0) * 100)} %</span>
+              <progress
+                className={styles.progress}
+                value={chosen.progress ?? 0}
+                aria-label={`Progreso de ${chosen.title}`}
+              />
+              <button
+                type="button"
+                className="primary"
+                disabled={!chosen.available}
+                onClick={() => onOpen(chosen)}
+              >
+                Leer
+              </button>
+              <button
+                type="button"
+                aria-pressed={chosen.favorite}
+                aria-label={`Favorito: ${chosen.title}`}
+                onClick={() => favorite(chosen)}
+              >
+                {chosen.favorite ? "★" : "☆"}
+              </button>
+              <button type="button" onClick={() => setEditing(chosen.id)}>
+                Editar
+              </button>
+            </>
+          )}
+        </div>
+        {last && (
+          <button
+            type="button"
+            className={styles.readerMode}
+            aria-label={`Modo lector: seguir con ${last.title}`}
+            onClick={() => onOpen(last)}
+          >
+            {last.coverPath && <img src={coverUrl(last.coverPath)} alt="" />}
+            Modo lector
+          </button>
+        )}
+      </footer>
+
       {edited && (
         <BookEditor
           book={edited}
@@ -163,6 +289,129 @@ export function LibraryScreen({
         />
       )}
     </section>
+  );
+}
+
+type ListProps = {
+  books: Book[];
+  onOpen: (book: Book) => void;
+  onEdit: (book: Book) => void;
+  onFavorite: (book: Book) => void;
+};
+
+const CELL = 144;
+const CELL_GAP = 16;
+const COVER_ROW = 352;
+
+/** Covers turned slightly, like books standing face out. */
+function CoverGrid({ books, onOpen, onEdit, onFavorite }: ListProps) {
+  const { ref, scrollTop, width, height } = useScroller(COVER_ROW / 4);
+  const columns = Math.max(1, Math.floor((width + CELL_GAP) / (CELL + CELL_GAP)));
+  const rows = Math.ceil(books.length / columns);
+  const { first, last } = windowRange(scrollTop, height, COVER_ROW, rows);
+  return (
+    <div ref={ref} className={styles.scroll}>
+      <ul
+        className={styles.grid}
+        style={{
+          gridTemplateColumns: `repeat(${columns}, ${CELL}px)`,
+          gridAutoRows: COVER_ROW,
+          paddingTop: first * COVER_ROW,
+          paddingBottom: (rows - last) * COVER_ROW,
+        }}
+      >
+        {books.slice(first * columns, last * columns).map((book) => (
+          <BookCard
+            key={book.id}
+            book={book}
+            onOpen={() => onOpen(book)}
+            onEdit={() => onEdit(book)}
+            onFavorite={() => onFavorite(book)}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const CATALOG_ROW = 40;
+const date = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
+
+/** A dense table without decoration. */
+function Catalog({ books, onOpen, onEdit, onFavorite }: ListProps) {
+  const { ref, scrollTop, height } = useScroller(CATALOG_ROW);
+  const { first, last } = windowRange(scrollTop, height, CATALOG_ROW, books.length, 6);
+  return (
+    <div ref={ref} className={styles.scroll}>
+      <table className={styles.catalog} aria-rowcount={books.length + 1}>
+        <thead>
+          <tr aria-rowindex={1}>
+            <th scope="col">Título</th>
+            <th scope="col">Autor</th>
+            <th scope="col">Saga</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Progreso</th>
+            <th scope="col">Añadido</th>
+            <th scope="col">
+              <span className={styles.hidden}>Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style={{ height: first * CATALOG_ROW }} aria-hidden="true" />
+          {books.slice(first, last).map((book, i) => (
+            <tr
+              key={book.id}
+              aria-rowindex={first + i + 2}
+              style={{ height: CATALOG_ROW }}
+            >
+              <th scope="row">
+                <button
+                  type="button"
+                  className={styles.link}
+                  disabled={!book.available}
+                  onClick={() => onOpen(book)}
+                >
+                  {book.title}
+                </button>
+              </th>
+              <td>{book.authors.join(", ")}</td>
+              <td>
+                {book.series}
+                {book.series && book.seriesIndex !== null && ` · ${book.seriesIndex}`}
+              </td>
+              <td>{book.available ? STATUSES[book.status] : "No disponible"}</td>
+              <td>
+                {book.progress === null ? "" : `${Math.round(book.progress * 100)} %`}
+              </td>
+              <td>{date.format(book.addedAt * 1000)}</td>
+              <td className={styles.rowActions}>
+                <button
+                  type="button"
+                  className={styles.star}
+                  aria-pressed={book.favorite}
+                  aria-label={`Favorito: ${book.title}`}
+                  onClick={() => onFavorite(book)}
+                >
+                  {book.favorite ? "★" : "☆"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Editar ${book.title}`}
+                  onClick={() => onEdit(book)}
+                >
+                  Editar
+                </button>
+              </td>
+            </tr>
+          ))}
+          <tr
+            style={{ height: (books.length - last) * CATALOG_ROW }}
+            aria-hidden="true"
+          />
+        </tbody>
+      </table>
+    </div>
   );
 }
 

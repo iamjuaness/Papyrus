@@ -19,6 +19,7 @@ const book = (title: string, author: string, extra: Partial<Book> = {}): Book =>
   progress: null,
   lastRead: null,
   addedAt: next,
+  size: 300_000,
   ...extra,
 });
 

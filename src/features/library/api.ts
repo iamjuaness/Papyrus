@@ -27,6 +27,8 @@ export type Book = {
   progress: number | null;
   lastRead: number | null;
   addedAt: number;
+  /** File size in bytes. */
+  size: number;
 };
 
 export type Folder = { id: number; path: string; available: boolean };

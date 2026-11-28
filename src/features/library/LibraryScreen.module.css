@@ -9,19 +9,157 @@
   overflow-wrap: anywhere;
 }
 
+.library {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+/* The shelf view fills the room edge to edge, under the page padding. */
+.scene {
+  height: calc(100% + 2 * var(--space-4));
+  margin: calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) 0;
+  overflow: hidden;
+}
+
+.scene > :is(.filters, .notice) {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+}
+
+.table {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 6.5rem;
+  background:
+    linear-gradient(rgb(0 0 0 / 30%), transparent 12px),
+    repeating-linear-gradient(
+      0deg,
+      rgb(0 0 0 / 8%) 0 2px,
+      transparent 2px 9px,
+      rgb(255 255 255 / 5%) 9px 10px
+    ),
+    #7a5233;
+}
+
+:global(:root[data-theme="night"]) .table {
+  background-color: #3a2617;
+}
+
+.views {
+  display: flex;
+}
+
+.views button {
+  border-radius: 0;
+}
+
+.views button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.views button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.views button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(100%, 72rem);
+  margin: 0 auto;
+  padding-right: 11rem;
+}
+
+.scene .bar {
+  min-height: 3.5rem;
+  color: #fff4e2;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+.chosen {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chosenTitle {
+  overflow: hidden;
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chosen > span:nth-child(2) {
+  white-space: nowrap;
+}
+
+.progress {
+  flex: 1;
+  min-width: 6rem;
+  height: 0.9rem;
+  accent-color: var(--color-accent);
+}
+
+.readerMode {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-wood);
+  color: var(--color-on-wood);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  text-shadow: none;
+}
+
+.readerMode img {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--space-4) var(--space-3);
+  justify-content: center;
+  gap: 0 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* shortcut: skips painting off-screen cards; virtualize in 0.6 for very large libraries. */
 .card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 18rem;
+  overflow: hidden;
 }
 
 .open {
@@ -30,6 +168,7 @@
   padding: 0;
   border: 0;
   background: transparent;
+  perspective: 700px;
 }
 
 .open:disabled {
@@ -37,13 +176,77 @@
   opacity: 0.6;
 }
 
+/* Turned a little, like a book standing face out; it faces the reader on hover. */
 .cover {
   display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
+  border-right: 5px solid #e6dbc4;
   border-radius: 2px var(--radius) var(--radius) 2px;
-  box-shadow: 0 6px 14px rgb(0 0 0 / 35%);
+  box-shadow:
+    inset 6px 0 8px rgb(0 0 0 / 30%),
+    6px 8px 14px rgb(0 0 0 / 35%);
+  transform: rotateY(16deg);
+  transform-origin: 0 50%;
+  transition: transform 220ms ease;
+}
+
+.open:is(:hover, :focus-visible) .cover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover {
+    transition: none;
+  }
+}
+
+.catalog {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.catalog thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg);
+}
+
+.catalog :is(th, td) {
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid rgb(0 0 0 / 12%);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 22rem;
+}
+
+.catalog tbody th {
+  font-weight: normal;
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  height: 40px;
+}
+
+.rowActions button {
+  padding: 0 var(--space-2);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .binding {
