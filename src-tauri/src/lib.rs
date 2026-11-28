@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 struct AppState {
     db_path: PathBuf,
     covers: PathBuf,
+    backups: PathBuf,
     scanner: Sender<()>,
 }
 
@@ -106,6 +107,83 @@ fn rescan(state: State<AppState>) -> Result<(), String> {
     state.request_scan()
 }
 
+fn text<T>(result: rusqlite::Result<T>) -> Result<T, String> {
+    result.map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn list_authors(state: State<AppState>) -> Result<Vec<library::Author>, String> {
+    text(library::authors(&state.db()?))
+}
+
+#[tauri::command(async)]
+fn set_author_sort(id: i64, sort_name: String, state: State<AppState>) -> Result<(), String> {
+    library::set_author_sort(&state.db()?, id, &sort_name)
+}
+
+#[tauri::command(async)]
+fn merge_authors(from: i64, into: i64, state: State<AppState>) -> Result<(), String> {
+    text(library::merge_authors(&mut state.db()?, from, into))
+}
+
+#[tauri::command(async)]
+fn list_collections(state: State<AppState>) -> Result<Vec<library::Collection>, String> {
+    text(library::collections(&state.db()?))
+}
+
+#[tauri::command(async)]
+fn create_collection(name: String, state: State<AppState>) -> Result<(), String> {
+    library::create_collection(&state.db()?, &name)
+}
+
+#[tauri::command(async)]
+fn delete_collection(id: i64, state: State<AppState>) -> Result<(), String> {
+    text(library::delete_collection(&state.db()?, id))
+}
+
+#[tauri::command(async)]
+fn set_in_collection(
+    collection: i64,
+    book: i64,
+    member: bool,
+    state: State<AppState>,
+) -> Result<(), String> {
+    text(library::set_in_collection(
+        &state.db()?,
+        collection,
+        book,
+        member,
+    ))
+}
+
+#[tauri::command(async)]
+fn set_status(id: i64, status: String, state: State<AppState>) -> Result<(), String> {
+    library::set_status(&state.db()?, id, &status)
+}
+
+#[tauri::command(async)]
+fn set_favorite(id: i64, favorite: bool, state: State<AppState>) -> Result<(), String> {
+    text(library::set_favorite(&state.db()?, id, favorite))
+}
+
+#[tauri::command(async)]
+fn book_details(id: i64, state: State<AppState>) -> Result<library::Details, String> {
+    text(library::details(&state.db()?, id))
+}
+
+/// Writes into the book file; the rescan that follows brings the database up to date.
+#[tauri::command(async)]
+fn edit_book(id: i64, meta: epub::Metadata, state: State<AppState>) -> Result<(), String> {
+    library::edit_book(&state.db()?, &state.backups, id, meta)?;
+    state.request_scan()
+}
+
+#[tauri::command(async)]
+fn restore_original(id: i64, state: State<AppState>) -> Result<(), String> {
+    library::restore_original(&state.db()?, id)?;
+    state.request_scan()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -127,6 +205,7 @@ pub fn run() {
             app.manage(AppState {
                 db_path,
                 covers,
+                backups: data.join("backups"),
                 scanner,
             });
             Ok(())
@@ -140,7 +219,19 @@ pub fn run() {
             rescan,
             open_book,
             get_progress,
-            save_progress
+            save_progress,
+            list_authors,
+            set_author_sort,
+            merge_authors,
+            list_collections,
+            create_collection,
+            delete_collection,
+            set_in_collection,
+            set_status,
+            set_favorite,
+            book_details,
+            edit_book,
+            restore_original
         ])
         .run(tauri::generate_context!())
         .expect("error while running Papyrus");
