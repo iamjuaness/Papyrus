@@ -1,6 +1,6 @@
 [package]
 name = "papyrus"
-version = "0.6.0"
+version = "0.7.0"
 description = "Desktop e-book reader and library"
 license = "MIT"
 edition = "2024"
@@ -13,10 +13,14 @@ name = "papyrus_lib"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.23.1"
 blake3 = "1.8.8"
+encoding_rs = "0.8.44"
+lopdf = { version = "0.47.0", default-features = false }
 notify = "9.0.0"
 notify-debouncer-full = "0.8.0"
 percent-encoding = "2.3.2"
+pulldown-cmark = { version = "0.13.6", default-features = false }
 roxmltree = "0.21.2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }

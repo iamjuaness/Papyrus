@@ -12,7 +12,10 @@ use rusqlite::{Connection, OptionalExtension, params, types::FromSql};
 use serde::Serialize;
 use walkdir::WalkDir;
 
-use crate::epub::{self, Creator, Metadata};
+use crate::{
+    epub::{self, Creator, Metadata},
+    formats::{self, Format},
+};
 
 /// How many imports happen between two progress notifications.
 const PROGRESS_STEP: usize = 25;
@@ -45,6 +48,7 @@ pub struct Book {
     pub added_at: i64,
     /// File size in bytes, which the shelf turns into the thickness of the spine.
     pub size: i64,
+    pub format: &'static str,
 }
 
 #[derive(Serialize)]
@@ -67,7 +71,10 @@ pub struct Collection {
 #[serde(rename_all = "camelCase")]
 pub struct Details {
     pub meta: Metadata,
+    /// An original to go back to: a copy of the file, or the file's own metadata.
     pub has_backup: bool,
+    /// Whether edits go into the file; otherwise they stay in Papyrus only.
+    pub writable: bool,
 }
 
 pub const STATUSES: [&str; 4] = ["unread", "reading", "read", "abandoned"];
@@ -148,7 +155,7 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
     let mut statement = conn.prepare(
         "SELECT b.id, b.title, b.subjects, b.series, b.series_index, b.cover, b.status,
                 b.favorite, b.added_at, p.fraction, p.updated_at, f.folder_id, f.missing,
-                f.size
+                f.size, f.path
          FROM books b JOIN book_files f ON f.book_id = b.id
          LEFT JOIN progress p ON p.book_id = b.id
          ORDER BY b.id",
@@ -160,6 +167,7 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
         if books.last().is_none_or(|b| b.id != id) {
             let subjects: String = row.get(2)?;
             let cover: Option<String> = row.get(5)?;
+            let path: String = row.get(14)?;
             books.push(Book {
                 id,
                 title: row.get(1)?,
@@ -177,6 +185,7 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
                 progress: row.get(9)?,
                 last_read: row.get(10)?,
                 size: row.get(13)?,
+                format: Format::of(Path::new(&path)).map_or("epub", Format::name),
             });
         }
         let folder: i64 = row.get(11)?;
@@ -486,12 +495,8 @@ fn scan_folder(
                 continue;
             }
         };
-        let is_epub = entry.file_type().is_file()
-            && entry
-                .path()
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("epub"));
-        let Some(path) = entry.path().to_str().filter(|_| is_epub) else {
+        let format = Format::of(entry.path()).filter(|_| entry.file_type().is_file());
+        let (Some(format), Some(path)) = (format, entry.path().to_str()) else {
             continue;
         };
         seen.insert(path.to_owned());
@@ -520,7 +525,7 @@ fn scan_folder(
             continue;
         }
 
-        let result = epub::read(entry.path()).and_then(|mut book| {
+        let result = formats::read(entry.path(), format).and_then(|mut book| {
             let cover = save_cover(covers, book.cover.as_ref()).map_err(epub::Error::Unreadable)?;
             if book.meta.series.is_none()
                 && let Some((series, index)) =
@@ -627,6 +632,17 @@ fn leading_number(stem: &str) -> Option<f64> {
 }
 
 fn save_book(conn: &Connection, book: &epub::Book, cover: Option<&str>) -> rusqlite::Result<i64> {
+    // Metadata edited in Papyrus for a format that cannot hold it wins over the file.
+    let locked: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM books WHERE fingerprint = ?1 AND locked = 1",
+            [&book.fingerprint],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(id) = locked {
+        return Ok(id);
+    }
     let meta = &book.meta;
     let id = conn.query_row(
         "INSERT INTO books (fingerprint, title, language, publisher, description,
@@ -651,15 +667,29 @@ fn save_book(conn: &Connection, book: &epub::Book, cover: Option<&str>) -> rusql
         ],
         |row| row.get(0),
     )?;
+    save_authors(conn, id, &meta.authors)?;
+    Ok(id)
+}
+
+fn save_authors(conn: &Connection, id: i64, authors: &[Creator]) -> rusqlite::Result<()> {
     conn.execute("DELETE FROM book_authors WHERE book_id = ?1", [id])?;
-    for (position, author) in meta.authors.iter().enumerate() {
+    for (position, author) in authors.iter().enumerate() {
         conn.execute(
             "INSERT OR IGNORE INTO book_authors (book_id, author_id, position)
              VALUES (?1, ?2, ?3)",
             params![id, author_id(conn, author)?, position as i64],
         )?;
     }
-    Ok(id)
+    Ok(())
+}
+
+/// The format of the book's first readable copy.
+fn format_of(conn: &Connection, id: i64) -> Result<Format, String> {
+    book_files(conn, id)
+        .map_err(|e| e.to_string())?
+        .first()
+        .and_then(|p| Format::of(p))
+        .ok_or_else(|| "El archivo del libro no está disponible.".into())
 }
 
 /// The metadata as Papyrus holds it, ready to edit. Authors carry their sort names.
@@ -676,9 +706,10 @@ pub fn details(conn: &Connection, id: i64) -> rusqlite::Result<Details> {
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
+    let writable = format_of(conn, id).is_ok_and(Format::writable);
     conn.query_row(
         "SELECT title, subjects, series, series_index, description, language, publisher,
-                published, isbn, EXISTS (SELECT 1 FROM backups WHERE book_id = ?1)
+                published, isbn, locked OR EXISTS (SELECT 1 FROM backups WHERE book_id = ?1)
          FROM books WHERE id = ?1",
         [id],
         |row| {
@@ -697,6 +728,7 @@ pub fn details(conn: &Connection, id: i64) -> rusqlite::Result<Details> {
                     isbn: row.get(8)?,
                 },
                 has_backup: row.get(9)?,
+                writable,
             })
         },
     )
@@ -832,6 +864,10 @@ pub fn edit_book(
     input: Metadata,
 ) -> Result<(), String> {
     let meta = normalize(conn, input)?;
+    let format = format_of(conn, id)?;
+    if !format.writable() {
+        return keep_in_library(conn, id, &meta);
+    }
     let files = writable_files(conn, id)?;
     let fingerprint = fingerprint(conn, id)?;
 
@@ -856,25 +892,67 @@ pub fn edit_book(
     }
 
     for file in &files {
-        replace_safely(file, &fingerprint, Some(&meta), |tmp| {
-            epub::write_metadata(file, tmp, &meta).map_err(|e| e.to_string())
+        replace_safely(file, format, &fingerprint, Some(&meta), |tmp| {
+            formats::write_metadata(file, tmp, format, &meta).map_err(|e| e.to_string())
         })?;
     }
     Ok(())
 }
 
-/// Puts back the file as it was before Papyrus first changed it.
+/// For formats that cannot hold metadata: the edit lives in the library, and rescans
+/// leave it alone until the user goes back to the file's own data.
+fn keep_in_library(conn: &Connection, id: i64, meta: &Metadata) -> Result<(), String> {
+    let text = |e: rusqlite::Error| e.to_string();
+    conn.execute(
+        "UPDATE books SET title = ?2, language = ?3, publisher = ?4, description = ?5,
+             subjects = ?6, series = ?7, series_index = ?8, published = ?9, isbn = ?10,
+             locked = 1
+         WHERE id = ?1",
+        params![
+            id,
+            meta.title,
+            meta.language,
+            meta.publisher,
+            meta.description,
+            meta.subjects.join("\n"),
+            meta.series,
+            meta.series_index,
+            meta.published,
+            meta.isbn,
+        ],
+    )
+    .map_err(text)?;
+    save_authors(conn, id, &meta.authors).map_err(text)
+}
+
+/// Puts back the file as it was before Papyrus first changed it, or, for a book edited
+/// only in the library, takes the metadata from the file again.
 pub fn restore_original(conn: &Connection, id: i64) -> Result<(), String> {
-    let backup: String = conn
+    let backup: Option<String> = conn
         .query_row("SELECT file FROM backups WHERE book_id = ?1", [id], |row| {
             row.get(0)
         })
         .optional()
-        .map_err(|e| e.to_string())?
-        .ok_or("No hay copia del original de este libro.")?;
+        .map_err(|e| e.to_string())?;
+    let Some(backup) = backup else {
+        let unlocked = conn
+            .execute(
+                "UPDATE books SET locked = 0 WHERE id = ?1 AND locked = 1",
+                [id],
+            )
+            .map_err(|e| e.to_string())?;
+        if unlocked == 0 {
+            return Err("No hay copia del original de este libro.".into());
+        }
+        // The next scan reads the file again.
+        conn.execute("UPDATE book_files SET mtime = -1 WHERE book_id = ?1", [id])
+            .map_err(|e| e.to_string())?;
+        return Ok(());
+    };
+    let format = format_of(conn, id)?;
     let fingerprint = fingerprint(conn, id)?;
     for file in writable_files(conn, id)? {
-        replace_safely(&file, &fingerprint, None, |tmp| {
+        replace_safely(&file, format, &fingerprint, None, |tmp| {
             fs::copy(&backup, tmp)
                 .map(|_| ())
                 .map_err(|e| format!("No se pudo leer la copia del original: {e}"))
@@ -884,24 +962,27 @@ pub fn restore_original(conn: &Connection, id: i64) -> Result<(), String> {
 }
 
 /// Writes next to `path`, checks the result, then swaps it in with one rename, so the
-/// original is either untouched or fully replaced. The temporary name is not an EPUB, so
+/// original is either untouched or fully replaced. The temporary name is not a book, so
 /// the scanner never picks it up.
 fn replace_safely(
     path: &Path,
+    format: Format,
     fingerprint: &str,
     expected: Option<&Metadata>,
     write: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    let tmp = path.with_extension("epub.papyrus-tmp");
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".papyrus-tmp");
+    let tmp = path.with_file_name(name);
     let _ = fs::remove_file(&tmp);
     let result = write(&tmp).and_then(|()| {
-        let check = epub::read(&tmp).map_err(|e| e.to_string())?;
+        let check = formats::read(&tmp, format).map_err(|e| e.to_string())?;
         let untouched = "El original no se ha tocado.";
         if check.fingerprint != fingerprint {
             return Err(format!("La comprobación falló: el texto del libro cambiaría. {untouched}"));
         }
         if let Some(expected) = expected {
-            let mut wanted = expected.clone();
+            let mut wanted = formats::stored(expected, format);
             wanted.language = wanted.language.or(check.meta.language.clone());
             if check.meta != wanted {
                 return Err(format!(
@@ -1279,6 +1360,69 @@ mod tests {
 
         assert_eq!(fs::read(library.path("a.epub")).unwrap(), original);
         assert!(!details(&library.conn, id).unwrap().has_backup);
+    }
+
+    #[test]
+    fn every_format_is_found_and_app_only_edits_survive_a_rescan() {
+        let library = Library::new();
+        let backups = library.data.path().join("backups");
+        library.add("a.epub", "Uno", "texto");
+        crate::formats::pdf_tests::write_pdf(&library.path("b.pdf"), "Dos", "hola");
+        crate::formats::mobi_tests::write_mobi(&library.path("c.mobi"), "Tres", "Ana", "x");
+        fs::write(library.path("d.txt"), "Cuatro\n\nTexto.").unwrap();
+        fs::write(library.path("e.md"), "# Cinco\n\nTexto.").unwrap();
+        fs::write(library.path("notas.docx"), "no es un libro").unwrap();
+        library.scan();
+
+        let mut found: Vec<(String, &str)> = library
+            .books()
+            .into_iter()
+            .map(|b| (b.title, b.format))
+            .collect();
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                ("Cinco".into(), "md"),
+                ("Dos".into(), "pdf"),
+                ("Tres".into(), "mobi"),
+                ("Uno".into(), "epub"),
+                ("d".into(), "txt"),
+            ]
+        );
+
+        // A MOBI cannot hold the edit: it stays in Papyrus, even when the file changes.
+        let id = library.book("Tres").id;
+        let found = details(&library.conn, id).unwrap();
+        assert!(!found.writable);
+        let mut meta = found.meta;
+        meta.title = "Tres, editado".into();
+        edit_book(&library.conn, &backups, id, meta).unwrap();
+        fs::write(
+            library.path("c.mobi"),
+            fs::read(library.path("c.mobi")).unwrap(),
+        )
+        .unwrap();
+        library
+            .conn
+            .execute("UPDATE book_files SET mtime = -1", [])
+            .unwrap();
+        library.scan();
+        assert_eq!(library.book("Tres, editado").id, id);
+        assert!(details(&library.conn, id).unwrap().has_backup);
+
+        restore_original(&library.conn, id).unwrap();
+        library.scan();
+        assert_eq!(library.book("Tres").id, id);
+
+        // A PDF takes the edit inside the file.
+        let id = library.book("Dos").id;
+        let mut meta = details(&library.conn, id).unwrap().meta;
+        meta.series = Some("Saga".into());
+        edit_book(&library.conn, &backups, id, meta).unwrap();
+        library.scan();
+        assert_eq!(library.book("Dos").series.as_deref(), Some("Saga"));
+        assert!(!library.path("b.pdf.papyrus-tmp").exists());
     }
 
     #[test]

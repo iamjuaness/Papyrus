@@ -79,7 +79,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Unreadable(error) => write!(f, "No se pudo abrir el archivo: {error}"),
-            Error::Invalid(reason) => write!(f, "EPUB dañado o incompleto: {reason}"),
+            Error::Invalid(reason) => write!(f, "Archivo dañado o incompleto: {reason}"),
             Error::Protected => write!(f, "Libro protegido con DRM"),
             Error::Signed => write!(
                 f,
@@ -89,7 +89,7 @@ impl fmt::Display for Error {
     }
 }
 
-fn zip_error(e: zip::result::ZipError) -> Error {
+pub(crate) fn zip_error(e: zip::result::ZipError) -> Error {
     Error::Invalid(e.to_string())
 }
 
@@ -319,7 +319,7 @@ pub fn write_metadata(source: &Path, target: &Path, meta: &Metadata) -> Result<(
     Ok(())
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -491,7 +491,7 @@ fn rewrite_opf(opf: &str, meta: &Metadata) -> Result<String, Error> {
     ))
 }
 
-fn read_entry<R: Read + Seek>(
+pub(crate) fn read_entry<R: Read + Seek>(
     zip: &mut ZipArchive<R>,
     name: &str,
     max: u64,
@@ -518,7 +518,7 @@ fn read_text<R: Read + Seek>(zip: &mut ZipArchive<R>, name: &str) -> Result<Stri
     Ok(text.trim_start_matches('\u{feff}').to_owned())
 }
 
-fn parse(xml: &str) -> Result<Document<'_>, Error> {
+pub(crate) fn parse(xml: &str) -> Result<Document<'_>, Error> {
     let options = ParsingOptions {
         allow_dtd: true,
         ..ParsingOptions::default()
@@ -526,7 +526,7 @@ fn parse(xml: &str) -> Result<Document<'_>, Error> {
     Document::parse_with_options(xml, options).map_err(|e| Error::Invalid(e.to_string()))
 }
 
-fn text_of(node: &Node) -> Option<String> {
+pub(crate) fn text_of(node: &Node) -> Option<String> {
     let text = node.text()?.trim();
     (!text.is_empty()).then(|| text.to_owned())
 }
@@ -580,7 +580,7 @@ fn resolve(base: &str, href: &str) -> Option<String> {
 }
 
 /// Only raster images, recognized by content rather than by the declared type.
-fn image_extension(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn image_extension(bytes: &[u8]) -> Option<&'static str> {
     match bytes {
         [0xFF, 0xD8, 0xFF, ..] => Some("jpg"),
         [0x89, b'P', b'N', b'G', ..] => Some("png"),

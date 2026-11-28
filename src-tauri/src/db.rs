@@ -6,6 +6,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_library.sql"),
     include_str!("../migrations/002_progress.sql"),
     include_str!("../migrations/003_organization.sql"),
+    include_str!("../migrations/004_formats.sql"),
 ];
 
 /// Opens the database and applies pending migrations.

@@ -1,5 +1,6 @@
 mod db;
 mod epub;
+mod formats;
 mod library;
 mod watch;
 
@@ -75,9 +76,8 @@ fn open_book(id: i64, state: State<AppState>) -> Result<Response, String> {
     if size > MAX_BOOK_BYTES {
         return Err("El libro es demasiado grande para abrirlo.".into());
     }
-    std::fs::read(&path)
-        .map(Response::new)
-        .map_err(|e| e.to_string())
+    let format = formats::Format::of(&path).ok_or("Formato de libro desconocido.")?;
+    formats::open(&path, format).map(Response::new)
 }
 
 #[tauri::command(async)]
