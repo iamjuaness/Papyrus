@@ -8,9 +8,12 @@ export type Location = {
   /** Fraction of the whole book already read, from 0 to 1. */
   fraction: number;
   tocItem?: { label?: string; href?: string };
+  /** Reading left, in foliate's units of about one minute for an average reader. */
+  time?: { section: number; total: number };
 };
 
-type Renderer = HTMLElement & { setStyles?: (css: string) => void };
+/** Book CSS: defaults the book may override, then rules that win over the book. */
+type Renderer = HTMLElement & { setStyles?: (css: [string, string]) => void };
 
 export interface FoliateView extends HTMLElement {
   book: { dir?: string; toc?: TocItem[] };
@@ -24,22 +27,3 @@ export interface FoliateView extends HTMLElement {
 }
 
 export const createView = () => document.createElement("foliate-view") as FoliateView;
-
-/** Book typography, using the app's paper and ink so the page matches the room. */
-export function bookStyles(ink: string, paper: string) {
-  return `
-    html { color: ${ink}; background: ${paper}; }
-    p, li, blockquote, dd {
-      line-height: 1.5;
-      text-align: justify;
-      hyphens: auto;
-      widows: 2;
-      orphans: 2;
-    }
-    [align="left"] { text-align: left; }
-    [align="right"] { text-align: right; }
-    [align="center"] { text-align: center; }
-    pre { white-space: pre-wrap !important; }
-    a:link { color: inherit; }
-  `;
-}
