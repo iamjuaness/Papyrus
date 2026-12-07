@@ -1,5 +1,59 @@
 # Changelog
 
+## [1.1.0] - 2026-12-06
+
+Papyrus se viste para leer: nueva paleta «Tinta y latón», tipografía de libro en la interfaz y la lectura siempre a un clic.
+
+### Añadido
+- Tarjeta «Seguir leyendo» en la biblioteca, con la portada, el título y el progreso del último libro abierto.
+- Papeles «Salvia» y «Noche azul».
+- Sala nocturna con luna en la ventana y zócalo en la pared.
+- El libro se abre en la última frase escuchada y la deja subrayada.
+- Voz natural opcional en español (Piper, Daniela de Argentina): se descarga desde los controles de voz (137 MB) y funciona sin conexión.
+- Lectura en voz alta con las voces instaladas en Windows: sigue y subraya cada frase, pasa las páginas, continúa donde se quedó, «Escuchar desde aquí», voz por idioma, velocidad y apagado programado. En EPUB, MOBI, AZW3, FB2, TXT, MD y PDF con texto.
+- «Ya lo leí antes»: marca como leído un libro leído fuera de Papyrus, sin contarlo en los terminados del año.
+- Sitios web para descargar libros: se añaden en Ajustes y se abren en el navegador desde los filtros.
+
+### Cambiado
+- Nueva paleta «Tinta y latón»: paredes de salvia de día y verde azulado de noche, cuero verde de biblioteca, latón y bermellón. Sustituye a la paleta marrón.
+- Títulos en EB Garamond; barra superior con la marca Papyrus en versalitas de latón.
+- Botones, filtros, catálogo, editor de libros y Ajustes rediseñados: bordes suaves, tarjetas y secciones con regla de latón.
+- El lector deja la página en primer plano: barra discreta, título en cursiva y una mesa iluminada por una lámpara alrededor del libro.
+- Ajustes muestra la lectura en tarjetas con cifras grandes.
+
+### Corregido
+- Los papeles oscuros se detectan por su luminancia: los PDF y cómics se atenúan con cualquier papel oscuro, no solo con «Negro OLED» y «Noche cálida».
+
+## [1.0.0] - 2026-11-28
+
+### Añadido
+- Marcadores, resaltados en cuatro colores y notas; panel «Notas» y exportación a Markdown.
+- Búsqueda dentro del libro, también en PDF.
+- Notas al pie en una ventana, imágenes ampliables, marcas de capítulo en la barra de progreso y «Volver donde estaba» tras un salto.
+- PDF y cómics: zoom, una página a la vez (automático en páginas apaisadas) y negativo opcional con papel oscuro.
+- Pasar página con la rueda; Ctrl + rueda cambia la letra o el zoom.
+- Estadísticas, meta diaria y racha; el tiempo sin actividad no cuenta.
+- Al terminar un libro: valoración y el siguiente de la saga. Orden por valoración.
+- Sonidos generados (lluvia, chimenea, sala y paso de página), regla de lectura y descanso 20-20-20.
+- Portada de los PDF a partir de su primera página, y portada propia para cualquier libro.
+- Copia de seguridad y restauración de la biblioteca.
+- Arrastrar libros a la ventana los copia a la primera carpeta.
+
+### Cambiado
+- El libro sacado del estante vuelve al pulsar en cualquier otro sitio o con Escape.
+- Los títulos caben enteros en el lomo, hasta en tres líneas.
+- Los PDF con papel oscuro se atenúan en lugar de verse en negativo.
+- La biblioteca recuerda por dónde iba al volver de un libro.
+- El orden por título ignora los signos iniciales; el catálogo cabe en la ventana.
+
+### Corregido
+- Libros con portada que salían sin ella: se busca en más lugares del EPUB.
+- Autores duplicados («King, Stephen» y «Stephen King»), sagas vacías y títulos que eran nombres de archivo.
+- Textos de Ajustes con tildes y comillas ilegibles.
+- El progreso de la biblioteca se actualiza al cerrar un libro.
+- Ya se puede seleccionar el texto junto a los márgenes.
+- La barra inferior ya no se solapa en ventanas pequeñas.
+
 ## [0.7.0] - 2026-11-27
 
 ### Añadido

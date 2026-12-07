@@ -1,35 +1,53 @@
 :root {
-  --font-body: "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "EB Garamond Variable", Georgia, "Times New Roman", serif;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
   --space-4: 2rem;
-  --radius: 6px;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --shadow-soft: 0 8px 28px rgb(10 25 24 / 18%);
+  --shadow-deep: 0 18px 50px rgb(5 14 14 / 40%);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* Sala de día: roble y luz cálida */
-  --color-bg: #efe3cf;
-  --color-surface: #fbf5ea;
-  --color-ink: #2b2118;
-  --color-ink-muted: #5e4d3a;
-  --color-wood: #5c3a1e;
-  --color-panel: #6e4828;
-  --color-on-wood: #fff4e2;
-  --color-accent: #e8842f;
-  --color-on-accent: #1b130d;
-  --color-focus: #9a4a08;
+  /*
+   * Tinta y latón: a reading room with sage walls, blue-black ink, library green leather
+   * and brass fittings. Vermilion marks what is in focus, as a pencil in the margin.
+   */
+  --color-bg: #f3ecdf;
+  --color-surface: #fffaf2;
+  --color-ink: #1c2628;
+  --color-ink-muted: #56625f;
+  --color-line: rgb(28 38 40 / 14%);
+  --color-wood: #173733;
+  --color-panel: #1e4540;
+  --color-on-wood: #f7efdc;
+  --color-accent: #e2a338;
+  --color-accent-soft: rgb(226 163 56 / 18%);
+  --color-on-accent: #1d1406;
+  --color-brass: #f0d58e;
+  --color-vermilion: #c4472b;
+  --color-focus: #b23d22;
   color-scheme: light;
 }
 
-/* Sala nocturna: la misma sala a la luz de una lámpara */
+/* Night: the same room lit by one lamp, the walls in deep teal. */
 :root[data-theme="night"] {
-  --color-bg: #1d150e;
-  --color-surface: #2a1e13;
-  --color-ink: #eadfc8;
-  --color-ink-muted: #bcab8d;
-  --color-wood: #2c1c10;
-  --color-panel: #362314;
-  --color-focus: #f2a25c;
+  --color-bg: #0e191b;
+  --color-surface: #162427;
+  --color-ink: #ede4d1;
+  --color-ink-muted: #a3b0aa;
+  --color-line: rgb(237 228 209 / 12%);
+  --color-wood: #0a1416;
+  --color-panel: #12272a;
+  --color-accent: #eab04a;
+  --color-accent-soft: rgb(234 176 74 / 16%);
+  --color-vermilion: #ff8a64;
+  --color-focus: #f4b860;
+  --shadow-soft: 0 8px 28px rgb(0 0 0 / 40%);
+  --shadow-deep: 0 18px 50px rgb(0 0 0 / 60%);
   color-scheme: dark;
 }
 
@@ -42,25 +60,95 @@ body {
   font-family: var(--font-body);
   background: var(--color-bg);
   color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+::selection {
+  background: var(--color-accent-soft);
 }
 
 button {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-ink-muted);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease),
+    transform 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+
+button:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px);
 }
 
 button.primary {
   border-color: var(--color-accent);
-  background: var(--color-accent);
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-accent) 85%, white),
+    var(--color-accent)
+  );
   color: var(--color-on-accent);
+  font-weight: 600;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 35%) inset,
+    0 3px 10px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+button.primary:not(:disabled):hover {
+  background: var(--color-accent);
+}
+
+:is(input, select, textarea) {
+  accent-color: var(--color-accent);
 }
 
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+button.star {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 1.5rem;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+progress {
+  accent-color: var(--color-accent);
+}
+
+* {
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }

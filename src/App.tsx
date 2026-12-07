@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import styles from "./App.module.css";
-import type { Book } from "./features/library/api";
+import { onImported, type Book } from "./features/library/api";
 import { LibraryScreen } from "./features/library/LibraryScreen";
-import type { Filter } from "./features/library/search";
+import { nextInSeries, type Filter } from "./features/library/search";
 import { ReaderScreen } from "./features/reader/ReaderScreen";
 import { useLibrary } from "./features/library/useLibrary";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
@@ -13,7 +13,8 @@ export default function App() {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>({});
-  const { library, error, act, addFolder, removeFolder, rescan } = useLibrary();
+  const { library, error, act, reload, addFolder, removeFolder, rescan } = useLibrary();
+  const [imported, setImported] = useState<string | null>(null);
   const [themeChoice, setThemeChoice] = useState(() =>
     initialTheme(
       localStorage.getItem("theme"),
@@ -27,6 +28,29 @@ export default function App() {
   const closeBook = useCallback(() => setReading(null), []);
 
   useEffect(() => {
+    const subscription = onImported(setImported);
+    return () => void subscription.then((unlisten) => unlisten());
+  }, []);
+
+  useEffect(() => {
+    if (!imported) return;
+    const timer = window.setTimeout(() => setImported(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [imported]);
+
+  // Ctrl+F searches the library; the reader has its own.
+  useEffect(() => {
+    if (reading) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      document.querySelector<HTMLInputElement>("input[type=search]")?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reading]);
+
+  useEffect(() => {
     const timer = window.setInterval(() => setHour(new Date().getHours()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
@@ -35,7 +59,18 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  if (reading) return <ReaderScreen book={reading} theme={theme} onClose={closeBook} />;
+  if (reading)
+    return (
+      <ReaderScreen
+        key={reading.id}
+        book={reading}
+        theme={theme}
+        next={nextInSeries(library?.books ?? [], reading)}
+        onOpen={setReading}
+        onClose={closeBook}
+        onSaved={() => void reload()}
+      />
+    );
 
   /** Author and collection links in the settings show their books on the shelf. */
   const showBooks = (next: Filter) => {
@@ -56,7 +91,10 @@ export default function App() {
         >
           ☰
         </button>
-        <h1 className={styles.heading}>{settings ? "Ajustes" : "Mi biblioteca"}</h1>
+        <h1 className={styles.heading}>
+          <span className={styles.brand}>Papyrus</span>
+          <em>{settings ? "Ajustes" : "Mi biblioteca"}</em>
+        </h1>
         <div className={styles.end}>
           <input
             type="search"
@@ -79,6 +117,11 @@ export default function App() {
           </button>
         </div>
       </header>
+      {imported && (
+        <p className={styles.toast} role="status">
+          {imported}
+        </p>
+      )}
       <main className={styles.main}>
         {error && <p role="alert">{error}</p>}
         {library && !settings && (

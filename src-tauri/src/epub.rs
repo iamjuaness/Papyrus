@@ -210,15 +210,23 @@ pub fn read(path: &Path) -> Result<Book, Error> {
         .filter(|n| n.tag_name().name() == "identifier")
         .find_map(isbn_of);
 
-    let cover_item = items
-        .values()
-        .find(|i| i.properties.split_whitespace().any(|p| p == "cover-image"))
-        .or_else(|| meta_content(&metadata, "cover").and_then(|id| items.get(id)));
     // A broken cover must not hide the book.
-    let cover = cover_item
-        .filter(|i| i.media_type.starts_with("image/"))
-        .and_then(|i| read_entry(&mut zip, &i.path, MAX_COVER).ok())
-        .and_then(|bytes| image_extension(&bytes).map(|extension| Cover { bytes, extension }));
+    let guide = section("guide").ok().and_then(|guide| {
+        let reference = guide
+            .children()
+            .find(|n| n.attribute("type") == Some("cover"))?;
+        resolve(base, reference.attribute("href")?)
+    });
+    let first_page = section("spine")?
+        .children()
+        .find_map(|n| items.get(n.attribute("idref")?))
+        .map(|i| i.path.clone());
+    let cover = find_cover(
+        &mut zip,
+        &items,
+        meta_content(&metadata, "cover"),
+        [guide, first_page],
+    );
 
     let file_name = || {
         path.file_stem()
@@ -241,6 +249,84 @@ pub fn read(path: &Path) -> Result<Book, Error> {
         },
         cover,
     })
+}
+
+/// The cover, from the most explicit declaration to the least: books made by hand often
+/// declare none, and only name an image "cover" or show it on their first page.
+fn find_cover<R: Read + Seek>(
+    zip: &mut ZipArchive<R>,
+    items: &HashMap<&str, Item>,
+    declared_id: Option<&str>,
+    pages: [Option<String>; 2],
+) -> Option<Cover> {
+    let images = || {
+        items
+            .values()
+            .filter(|i| i.media_type.starts_with("image/"))
+    };
+    let mut candidates: Vec<String> = Vec::new();
+    candidates.extend(
+        images()
+            .find(|i| i.properties.split_whitespace().any(|p| p == "cover-image"))
+            .map(|i| i.path.clone()),
+    );
+    // `content` should be the id of an image, but some books give its name or a page.
+    let declared = declared_id.and_then(|id| {
+        items
+            .get(id)
+            .or_else(|| items.values().find(|i| i.path.ends_with(id)))
+    });
+    let mut pages: Vec<String> = pages.into_iter().flatten().collect();
+    match declared {
+        Some(i) if i.media_type.starts_with("image/") => candidates.push(i.path.clone()),
+        Some(i) => pages.insert(0, i.path.clone()),
+        None => {}
+    }
+    let mut named: Vec<String> = images()
+        .map(|i| i.path.clone())
+        .filter(|path| {
+            let file = path.rsplit('/').next().unwrap_or(path).to_lowercase();
+            ["cover", "cubierta", "portada"]
+                .iter()
+                .any(|word| file.contains(word))
+        })
+        .collect();
+    // The shortest name is "cover.jpg" rather than "back_cover_small.jpg".
+    named.sort_by_key(|path| (path.len(), path.clone()));
+    candidates.extend(named);
+    for page in pages {
+        if image_type(items, &page) {
+            candidates.push(page);
+        } else {
+            candidates.extend(first_image(zip, &page));
+        }
+    }
+    candidates.into_iter().find_map(|path| {
+        let bytes = read_entry(zip, &path, MAX_COVER).ok()?;
+        image_extension(&bytes).map(|extension| Cover { bytes, extension })
+    })
+}
+
+fn image_type(items: &HashMap<&str, Item>, path: &str) -> bool {
+    items
+        .values()
+        .any(|i| i.path == path && i.media_type.starts_with("image/"))
+}
+
+/// The first picture a page shows, as `<img src>` or as an SVG `<image href>`.
+fn first_image<R: Read + Seek>(zip: &mut ZipArchive<R>, page: &str) -> Option<String> {
+    let text = read_text(zip, page).ok()?;
+    let doc = parse(&text).ok()?;
+    let source = doc.descendants().find_map(|n| match n.tag_name().name() {
+        "img" => n.attribute("src"),
+        "image" => n
+            .attributes()
+            .find(|a| a.name() == "href")
+            .map(|a| a.value()),
+        _ => None,
+    })?;
+    let base = page.rsplit_once('/').map_or("", |(dir, _)| dir);
+    resolve(base, source)
 }
 
 /// The series in a Calibre `metadata.opf` kept next to the book.
@@ -692,6 +778,42 @@ pub mod tests {
         assert_eq!(meta.series.as_deref(), Some("Obras"));
         assert_eq!(meta.series_index, Some(2.5));
         assert_eq!(book.cover.unwrap().extension, "png");
+    }
+
+    #[test]
+    fn finds_a_cover_nobody_declared() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.epub");
+        let book = |manifest: &str| {
+            let opf = format!(
+                r#"<package xmlns="http://www.idpf.org/2007/opf"><metadata/><manifest>
+<item id="c" href="Text/cubierta.xhtml" media-type="application/xhtml+xml"/>{manifest}</manifest>
+<spine><itemref idref="c"/></spine></package>"#
+            );
+            write_zip(
+                &path,
+                &[
+                    (
+                        "META-INF/container.xml",
+                        br#"<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>"#,
+                    ),
+                    ("book.opf", opf.as_bytes()),
+                    (
+                        "Text/cubierta.xhtml",
+                        br#"<html><body><img src="../Images/uno.png"/></body></html>"#,
+                    ),
+                    ("Images/uno.png", b"\x89PNG first page"),
+                    ("Images/cover.jpg", b"\xFF\xD8\xFF named"),
+                ],
+            );
+            read(&path).unwrap().cover.map(|c| c.extension)
+        };
+        let page = r#"<item id="a" href="Images/uno.png" media-type="image/png"/>"#;
+        let named = r#"<item id="b" href="Images/cover.jpg" media-type="image/jpeg"/>"#;
+
+        assert_eq!(book(&format!("{page}{named}")), Some("jpg"));
+        assert_eq!(book(page), Some("png"));
+        assert_eq!(book(""), Some("png"));
     }
 
     #[test]

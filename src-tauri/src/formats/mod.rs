@@ -6,6 +6,9 @@ mod fb2;
 mod mobi;
 mod pdf;
 mod text;
+mod tidy;
+
+pub use tidy::tidy;
 
 #[cfg(test)]
 pub use mobi::tests as mobi_tests;

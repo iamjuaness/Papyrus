@@ -2,6 +2,10 @@ import type { ThemeChoice } from "../../themes/theme";
 import type { Library } from "../library/api";
 import { AuthorsScreen, CollectionsScreen } from "../library/Organize";
 import type { Filter } from "../library/search";
+import { DataSettings } from "./DataSettings";
+import { SiteSettings } from "./SiteSettings";
+import styles from "./SettingsScreen.module.css";
+import { Stats } from "./Stats";
 
 const THEMES: Record<ThemeChoice, string> = {
   day: "Sala de día",
@@ -32,7 +36,9 @@ export function SettingsScreen({
 }: Props) {
   const folders = library?.folders ?? [];
   return (
-    <section>
+    <section className={styles.settings}>
+      <h3>Tu lectura</h3>
+      <Stats />
       <fieldset>
         <legend>Tema</legend>
         {(Object.keys(THEMES) as ThemeChoice[]).map((id) => (
@@ -70,6 +76,7 @@ export function SettingsScreen({
       <button type="button" onClick={onRescan}>
         Volver a escanear
       </button>
+      <SiteSettings act={act} />
       {library && (
         <>
           <h3>Colecciones</h3>
@@ -78,6 +85,7 @@ export function SettingsScreen({
           <AuthorsScreen authors={library.authors} act={act} onFilter={onFilter} />
         </>
       )}
+      <DataSettings act={act} />
     </section>
   );
 }

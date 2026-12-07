@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { formatMinutes, learn, minutesPerUnit, NEW_PACE } from "./pace";
 import { fold, reach, type Point } from "./pageTurn";
-import { DEFAULTS, layout, parsePrefs } from "./prefs";
+import { DEFAULTS, isDarkPaper, layout, PAPERS, parsePrefs } from "./prefs";
 
 const area = (polygon: Point[]) =>
   Math.abs(
@@ -75,4 +75,13 @@ test("the line length grows with the text size", () => {
   const normal = parseInt(layout({ ...DEFAULTS, size: 100 })["max-inline-size"]);
   const large = parseInt(layout({ ...DEFAULTS, size: 150 })["max-inline-size"]);
   expect(large).toBeGreaterThan(normal);
+});
+
+test("night papers are dark and day papers are light", () => {
+  expect(isDarkPaper(PAPERS.oled.paper)).toBe(true);
+  expect(isDarkPaper(PAPERS.warmNight.paper)).toBe(true);
+  expect(isDarkPaper(PAPERS.inkNight.paper)).toBe(true);
+  expect(isDarkPaper(PAPERS.cream.paper)).toBe(false);
+  expect(isDarkPaper(PAPERS.sage.paper)).toBe(false);
+  expect(isDarkPaper(PAPERS.gray.paper)).toBe(false);
 });

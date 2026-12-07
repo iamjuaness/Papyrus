@@ -7,7 +7,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_progress.sql"),
     include_str!("../migrations/003_organization.sql"),
     include_str!("../migrations/004_formats.sql"),
+    include_str!("../migrations/005_covers.sql"),
+    include_str!("../migrations/006_habit.sql"),
 ];
+
+/// Schema version this build writes.
+pub const VERSION: i64 = MIGRATIONS.len() as i64;
 
 /// Opens the database and applies pending migrations.
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

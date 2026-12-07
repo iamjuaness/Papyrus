@@ -335,6 +335,21 @@ export class Leaf {
       width: `${text.width}px`,
       height: `${text.height}px`,
     });
+    // Highlights are drawn over the chapter, outside it: they travel with the copy.
+    box.querySelector(":scope > svg")?.remove();
+    const marks = frame.iframe.parentElement?.querySelector<SVGElement>(":scope > svg");
+    if (!marks) return;
+    const drawn = marks.getBoundingClientRect();
+    const clone = marks.cloneNode(true) as SVGElement;
+    Object.assign(clone.style, {
+      position: "absolute",
+      margin: "0",
+      left: `${drawn.left - window_.left}px`,
+      top: `${drawn.top - window_.top}px`,
+      width: `${drawn.width}px`,
+      height: `${drawn.height}px`,
+    });
+    box.append(clone);
   }
 
   #leaf(width: number, height: number, spine: number, spread: boolean, forward: boolean) {

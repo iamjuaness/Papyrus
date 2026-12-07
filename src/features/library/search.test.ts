@@ -21,6 +21,7 @@ const book = (title: string, author: string, extra: Partial<Book> = {}): Book =>
   addedAt: next,
   size: 300_000,
   format: "epub",
+  rating: 0,
   ...extra,
 });
 

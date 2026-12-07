@@ -25,7 +25,7 @@ export function AuthorsScreen({
     <section aria-label="Autores">
       <p className={styles.hint}>
         El nombre ordenable decide el orden por autor. Fusionar une variantes de un nombre
-        (Â«J. CortÃ¡zarÂ» y Â«Julio CortÃ¡zarÂ»); se recuerda al volver a escanear.
+        («J. Cortázar» y «Julio Cortázar»); se recuerda al volver a escanear.
       </p>
       <table className={styles.table}>
         <thead>
@@ -98,7 +98,7 @@ function AuthorRow({
           value={into}
           onChange={(e) => setInto(e.target.value)}
         >
-          <option value="">â€”</option>
+          <option value="">—</option>
           {others.map((other) => (
             <option key={other.id} value={other.id}>
               {other.name}
@@ -110,7 +110,7 @@ function AuthorRow({
             type="button"
             onClick={() => void act(() => mergeAuthors(author.id, target.id))}
           >
-            Unir en Â«{target.name}Â»
+            Unir en «{target.name}»
           </button>
         )}
       </td>
@@ -139,8 +139,8 @@ export function CollectionsScreen({
         }}
       >
         <input
-          aria-label="Nombre de la colecciÃ³n"
-          placeholder="Nueva colecciÃ³n"
+          aria-label="Nombre de la colección"
+          placeholder="Nueva colección"
           maxLength={100}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -150,7 +150,7 @@ export function CollectionsScreen({
         </button>
       </form>
       <p className={styles.hint}>
-        AÃ±ade libros a una colecciÃ³n desde Â«EditarÂ» en cada libro.
+        Añade libros a una colección desde «Editar» en cada libro.
       </p>
       <ul className={styles.list}>
         {library.collections.map((collection) => (
@@ -168,11 +168,11 @@ export function CollectionsScreen({
                 type="button"
                 onClick={() => void act(() => deleteCollection(collection.id))}
               >
-                SÃ­, borrar la colecciÃ³n (los libros se quedan)
+                Sí, borrar la colección (los libros se quedan)
               </button>
             ) : (
               <button type="button" onClick={() => setDeleting(collection.id)}>
-                Borrarâ€¦
+                Borrar…
               </button>
             )}
           </li>

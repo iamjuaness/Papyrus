@@ -7,16 +7,24 @@ import {
   PAPERS,
   saveProfiles,
   SPEEDS,
+  ZOOMS,
   type Font,
   type Paper,
   type Prefs,
   type Speed,
 } from "./prefs";
+import { AMBIENTS, type Ambient } from "./sound";
 import styles from "./ReaderScreen.module.css";
 
-type Props = { prefs: Prefs; onChange: (prefs: Prefs) => void };
+type Props = {
+  prefs: Prefs;
+  /** PDF files and comics are fixed pages: text settings do not apply to them. */
+  fixed: boolean;
+  pdf: boolean;
+  onChange: (prefs: Prefs) => void;
+};
 
-export function ReaderSettings({ prefs, onChange }: Props) {
+export function ReaderSettings({ prefs, fixed, pdf, onChange }: Props) {
   const [profiles, setProfiles] = useState(loadProfiles);
   const [name, setName] = useState("");
   const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) =>
@@ -27,7 +35,15 @@ export function ReaderSettings({ prefs, onChange }: Props) {
   };
 
   const range = (
-    key: "grain" | "warmth" | "dim" | "size" | "lineHeight" | "margin" | "lineLength",
+    key:
+      | "grain"
+      | "warmth"
+      | "dim"
+      | "size"
+      | "lineHeight"
+      | "margin"
+      | "lineLength"
+      | "volume",
     label: string,
     min: number,
     max: number,
@@ -46,6 +62,21 @@ export function ReaderSettings({ prefs, onChange }: Props) {
         value={prefs[key]}
         onChange={(event) => set(key, Number(event.target.value))}
       />
+    </label>
+  );
+
+  const check = (
+    key:
+      "justify" | "hyphenate" | "pageSound" | "ruler" | "breaks" | "onePage" | "invert",
+    label: string,
+  ) => (
+    <label className={styles.check}>
+      <input
+        type="checkbox"
+        checked={prefs[key]}
+        onChange={(event) => set(key, event.target.checked)}
+      />{" "}
+      {label}
     </label>
   );
 
@@ -119,40 +150,63 @@ export function ReaderSettings({ prefs, onChange }: Props) {
         {range("dim", "Atenuación", 0, 100, 5, `${prefs.dim} %`)}
       </fieldset>
 
-      <fieldset>
-        <legend>Texto</legend>
-        <select
-          aria-label="Tipografía"
-          value={prefs.font}
-          onChange={(event) => set("font", event.target.value as Font)}
-        >
-          {FONT_LABELS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {range("size", "Tamaño", 70, 200, 5, `${prefs.size} %`)}
-        {range("lineHeight", "Interlineado", 1.1, 2.2, 0.05, prefs.lineHeight.toFixed(2))}
-        {range("margin", "Márgenes", 0, 120, 4, `${prefs.margin} px`)}
-        {range("lineLength", "Ancho de línea", 40, 100, 1, `${prefs.lineLength} letras`)}
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={prefs.justify}
-            onChange={(event) => set("justify", event.target.checked)}
-          />{" "}
-          Justificar
-        </label>
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={prefs.hyphenate}
-            onChange={(event) => set("hyphenate", event.target.checked)}
-          />{" "}
-          Guionado según el idioma
-        </label>
-      </fieldset>
+      {fixed ? (
+        <fieldset>
+          <legend>Página</legend>
+          <label>
+            <span>Zoom</span>
+            <select
+              value={prefs.zoom}
+              onChange={(event) => set("zoom", Number(event.target.value))}
+            >
+              {ZOOMS.map((zoom) => (
+                <option key={zoom} value={zoom}>
+                  {zoom === 1 ? "Ajustar a la ventana" : `${zoom * 100} %`}
+                </option>
+              ))}
+            </select>
+          </label>
+          {pdf && check("onePage", "Una página a la vez")}
+          {check("invert", "Negativo con papel oscuro")}
+        </fieldset>
+      ) : (
+        <>
+          <fieldset>
+            <legend>Texto</legend>
+            <select
+              aria-label="Tipografía"
+              value={prefs.font}
+              onChange={(event) => set("font", event.target.value as Font)}
+            >
+              {FONT_LABELS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {range("size", "Tamaño", 70, 200, 5, `${prefs.size} %`)}
+            {range(
+              "lineHeight",
+              "Interlineado",
+              1.1,
+              2.2,
+              0.05,
+              prefs.lineHeight.toFixed(2),
+            )}
+            {range("margin", "Márgenes", 0, 120, 4, `${prefs.margin} px`)}
+            {range(
+              "lineLength",
+              "Ancho de línea",
+              40,
+              100,
+              1,
+              `${prefs.lineLength} letras`,
+            )}
+            {check("justify", "Justificar")}
+            {check("hyphenate", "Guionado según el idioma")}
+          </fieldset>
+        </>
+      )}
 
       <fieldset>
         <legend>Páginas</legend>
@@ -196,6 +250,28 @@ export function ReaderSettings({ prefs, onChange }: Props) {
             ))}
           </select>
         </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sonido y ayudas</legend>
+        <label>
+          <span>Ambiente</span>
+          <select
+            value={prefs.ambient}
+            onChange={(event) => set("ambient", event.target.value as Ambient)}
+          >
+            {Object.entries(AMBIENTS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {check("pageSound", "Sonido al pasar página")}
+        {(prefs.pageSound || prefs.ambient !== "off") &&
+          range("volume", "Volumen", 0, 100, 5, `${prefs.volume} %`)}
+        {check("ruler", "Regla de lectura")}
+        {check("breaks", "Descanso visual cada 20 minutos")}
       </fieldset>
 
       <button type="button" onClick={() => onChange(DEFAULTS)}>

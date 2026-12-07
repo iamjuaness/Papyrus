@@ -78,6 +78,64 @@ export function spine(book: Pick<Book, "id" | "size">) {
   };
 }
 
+/** Width of an average letter and height of a line, in ems of the spine lettering. */
+const GLYPH = 0.56;
+const LINE = 1.1;
+
+/** Lines `title` takes when words wrap every `chars` letters; Infinity if a word is longer. */
+function wrapped(title: string, chars: number): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of title.split(/\s+/)) {
+    if (word.length > chars) return Infinity;
+    if (used > 0 && used + 1 + word.length > chars) {
+      lines++;
+      used = word.length;
+    } else used += (used > 0 ? 1 : 0) + word.length;
+  }
+  return lines;
+}
+
+/**
+ * Lettering of a spine: the largest size at which the whole title fits, on up to three
+ * lines. The author gives up their place before the title is cut, and a long subtitle is
+ * left for the cover.
+ */
+export function fitTitle(
+  title: string,
+  author: string,
+  /** Length of the spine, and its thickness, in pixels. */
+  length: number,
+  thickness: number,
+  finish: Finish,
+) {
+  const room = length - 40 - (finish === "paperback" ? 4 : 14);
+  const authorRoom = Math.min(0.34 * length, author.length * 6.8) + 8;
+  const short = title.split(/\s*[:(]/)[0] || title;
+  const attempt = (text: string, withAuthor: boolean, smallest: number) => {
+    const space = room - (withAuthor ? authorRoom : 0);
+    for (let size = 15; size >= smallest; size -= 0.5) {
+      const most = Math.min(3, Math.max(1, Math.floor((thickness - 5) / (size * LINE))));
+      const lines = wrapped(text, Math.floor(space / (size * GLYPH)));
+      if (lines <= most && size <= thickness * 0.7)
+        return { text, size, lines, withAuthor };
+    }
+    return null;
+  };
+  const named = thickness >= 26 && author !== "";
+  return (
+    (named ? attempt(title, true, 10) : null) ??
+    attempt(title, false, 9) ??
+    (named ? attempt(short, true, 10) : null) ??
+    attempt(short, false, 8.5) ?? {
+      text: short,
+      size: 9,
+      lines: Math.min(3, Math.max(1, Math.floor((thickness - 5) / (9 * LINE)))),
+      withAuthor: false,
+    }
+  );
+}
+
 /** A volume of a series that the library does not hold. */
 export type Missing = { kind: "missing"; series: string; index: number };
 export type Entry = Book | Missing;
@@ -169,6 +227,8 @@ function pile(row: ShelfItem[], width: number): number {
     const longest = Math.max(...moved.map((i) => (i.kind === "book" ? i.height : 0)));
     if (start + PILE_GAP + longest > width) continue;
     row.splice(-take);
+    // Beside the standing books: on a nearly empty shelf the far end looks lost.
+    const right = Math.min(width, start + PILE_GAP + longest + 40);
     // The longest book at the bottom, each one a little out of line.
     const sorted = [...moved].sort((a, b) =>
       a.kind === "book" && b.kind === "book" ? b.height - a.height : 0,
@@ -180,14 +240,14 @@ function pile(row: ShelfItem[], width: number): number {
       row.push({
         kind: "lying",
         book: item.book,
-        x: width - item.height - shift,
+        x: right - item.height - shift,
         width: item.height,
         height: item.width,
         bottom,
       });
       bottom += item.width;
     }
-    return width - longest - 10;
+    return right - longest - 10;
   }
   return width;
 }

@@ -12,8 +12,18 @@ import literata from "@fontsource-variable/literata/files/literata-latin-wght-no
 import literataItalic from "@fontsource-variable/literata/files/literata-latin-wght-italic.woff2?url";
 import type { Theme } from "../../themes/theme";
 import type { Animation } from "./pageTurn";
+import { AMBIENTS, type Ambient } from "./sound";
 
-export type Paper = "room" | "bone" | "cream" | "sepia" | "gray" | "warmNight" | "oled";
+export type Paper =
+  | "room"
+  | "bone"
+  | "cream"
+  | "sepia"
+  | "sage"
+  | "gray"
+  | "warmNight"
+  | "inkNight"
+  | "oled";
 export type Font = "book" | "literata" | "garamond" | "crimson" | "atkinson" | "dyslexic";
 export type Speed = "slow" | "normal" | "fast";
 
@@ -36,6 +46,21 @@ export type Prefs = {
   flow: "paginated" | "scrolled";
   animation: Animation;
   speed: Speed;
+  /** Sound of paper on each turn. */
+  pageSound: boolean;
+  ambient: Ambient;
+  /** Loudness of both sounds, from 0 to 100. */
+  volume: number;
+  /** A band that follows the pointer to keep the eye on the line. */
+  ruler: boolean;
+  /** Reminds to rest the eyes every 20 minutes of reading. */
+  breaks: boolean;
+  /** PDF and comics: magnification, one page at a time, negative on dark paper. */
+  zoom: number;
+  onePage: boolean;
+  invert: boolean;
+  /** Speed of reading aloud, as a multiple of the normal one. */
+  voiceRate: number;
 };
 
 /** Ink is a very dark grey, never pure black, to soften the contrast. */
@@ -44,8 +69,10 @@ export const PAPERS: Record<Paper, { label: string; paper: string; ink: string }
   bone: { label: "Blanco hueso", paper: "#f7f3ea", ink: "#2b2925" },
   cream: { label: "Crema", paper: "#f3e8cf", ink: "#2e2a24" },
   sepia: { label: "Sepia", paper: "#e6d3b0", ink: "#3a2e21" },
+  sage: { label: "Salvia", paper: "#e3e9d9", ink: "#22302b" },
   gray: { label: "Gris", paper: "#d8d7d3", ink: "#262626" },
   warmNight: { label: "Noche cálida", paper: "#29231e", ink: "#d9ccb8" },
+  inkNight: { label: "Noche azul", paper: "#14212a", ink: "#cfd8d4" },
   oled: { label: "Negro OLED", paper: "#000000", ink: "#b5ada1" },
 };
 
@@ -120,7 +147,24 @@ export const DEFAULTS: Prefs = {
     ? "none"
     : "leaf",
   speed: "normal",
+  pageSound: false,
+  ambient: "off",
+  volume: 40,
+  ruler: false,
+  breaks: false,
+  zoom: 1,
+  onePage: false,
+  invert: false,
+  voiceRate: 1,
 };
+
+export const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+
+/** The next zoom step in a direction. */
+export function zoomStep(zoom: number, direction: 1 | -1) {
+  const steps = direction > 0 ? ZOOMS : [...ZOOMS].reverse();
+  return steps.find((z) => (z - zoom) * direction > 0) ?? zoom;
+}
 
 const PREFS_KEY = "reader.prefs";
 const PROFILES_KEY = "reader.profiles";
@@ -140,6 +184,7 @@ export function parsePrefs(raw: string | null): Prefs {
     flow: ["paginated", "scrolled"],
     animation: ["leaf", "slide", "fade", "none"],
     speed: Object.keys(SPEEDS),
+    ambient: Object.keys(AMBIENTS),
   };
   const prefs = { ...DEFAULTS };
   for (const key of Object.keys(DEFAULTS) as (keyof Prefs)[]) {
@@ -175,6 +220,12 @@ export function loadProfiles(): Record<string, Prefs> {
 
 export const saveProfiles = (profiles: Record<string, Prefs>) =>
   localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+
+/** Whether a `#rrggbb` paper is dark: light text on it, and scans dimmed. */
+export function isDarkPaper(paper: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 96;
+}
 
 /** The paper and ink to use, with "Según la sala" following the day or night room. */
 export function colors(prefs: Prefs, theme: Theme) {

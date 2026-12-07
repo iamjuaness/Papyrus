@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import {
   coverUrl,
+  markReadBefore,
+  openSite,
   setFavorite,
   STATUSES,
   type Book,
@@ -8,6 +10,7 @@ import {
   type Status,
 } from "./api";
 import { Bookcase, Room } from "./Bookcase";
+import { savedSites } from "./sites";
 import { BookEditor } from "./BookEditor";
 import styles from "./LibraryScreen.module.css";
 import {
@@ -106,8 +109,15 @@ export function LibraryScreen({
   if (folders.length === 0) {
     return (
       <section className={styles.empty}>
+        <p className={styles.emptyMark} aria-hidden="true">
+          ❦
+        </p>
         <h2>Tus estanterías están vacías</h2>
-        <p>Elige la carpeta donde guardas tus libros. Papyrus no borrará nada.</p>
+        <p>
+          Elige la carpeta donde guardas tus libros: aparecerán solos, con sus portadas, y
+          se mantendrán al día. Papyrus no borrará nada.
+        </p>
+        <p>Después podrás arrastrar libros a la ventana para copiarlos en ella.</p>
         <button type="button" className="primary" onClick={onAddFolder}>
           Elegir carpeta
         </button>
@@ -122,6 +132,7 @@ export function LibraryScreen({
     localStorage.setItem("library.view", next);
     setView(next);
   };
+  const sites = savedSites();
   const filtered = Object.values(filter).some((v) => v !== undefined);
   const plural = (n: number) => `${amount.format(n)} ${n === 1 ? "libro" : "libros"}`;
   const count =
@@ -273,6 +284,20 @@ export function LibraryScreen({
               Quitar filtros
             </button>
           )}
+          {sites.length > 0 && (
+            <div className={styles.filter} role="group" aria-label="Descargar libros">
+              Descargar libros
+              {sites.map((url) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => void act(() => openSite(url))}
+                >
+                  {new URL(url).hostname}
+                </button>
+              ))}
+            </div>
+          )}
         </aside>
       )}
       <div className={styles.content}>
@@ -331,7 +356,7 @@ export function LibraryScreen({
         )}
 
         <footer className={styles.bar}>
-          <div className={styles.chosen} role="status">
+          <div className={styles.chosen} role="status" data-keeps-book>
             {view === "shelf" && chosen && (
               <>
                 <span className={styles.chosenTitle}>
@@ -360,6 +385,14 @@ export function LibraryScreen({
                 >
                   {chosen.favorite ? "★" : "☆"}
                 </button>
+                {chosen.status !== "read" && (
+                  <button
+                    type="button"
+                    onClick={() => void act(() => markReadBefore(chosen.id))}
+                  >
+                    Ya lo leí
+                  </button>
+                )}
                 <button type="button" onClick={() => setEditing(chosen.id)}>
                   Editar
                 </button>
@@ -370,11 +403,18 @@ export function LibraryScreen({
             <button
               type="button"
               className={styles.readerMode}
-              aria-label={`Modo lector: seguir con ${last.title}`}
+              aria-label={`Seguir leyendo ${last.title}`}
               onClick={() => onOpen(last)}
             >
               {last.coverPath && <img src={coverUrl(last.coverPath)} alt="" />}
-              Modo lector
+              <span className={styles.resume}>
+                <small>Seguir leyendo</small>
+                <span>{last.title}</span>
+                <span
+                  className={styles.resumeBar}
+                  style={{ "--done": last.progress ?? 0 } as CSSProperties}
+                />
+              </span>
             </button>
           )}
         </footer>
@@ -405,7 +445,7 @@ const COVER_ROW = 352;
 
 /** Covers turned slightly, like books standing face out. */
 function CoverGrid({ books, onOpen, onEdit, onFavorite }: ListProps) {
-  const { ref, scrollTop, width, height } = useScroller(COVER_ROW / 4);
+  const { ref, scrollTop, width, height } = useScroller(COVER_ROW / 4, "covers");
   const columns = Math.max(1, Math.floor((width + CELL_GAP) / (CELL + CELL_GAP)));
   const rows = Math.ceil(books.length / columns);
   const { first, last } = windowRange(scrollTop, height, COVER_ROW, rows);
@@ -439,7 +479,7 @@ const date = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
 
 /** A dense table without decoration. */
 function Catalog({ books, onOpen, onEdit, onFavorite }: ListProps) {
-  const { ref, scrollTop, height } = useScroller(CATALOG_ROW);
+  const { ref, scrollTop, height } = useScroller(CATALOG_ROW, "catalog");
   const { first, last } = windowRange(scrollTop, height, CATALOG_ROW, books.length, 6);
   return (
     <div ref={ref} className={styles.scroll}>
@@ -584,6 +624,11 @@ export function BookCard({ book, onOpen, onEdit, onFavorite }: CardProps) {
         <p className={styles.detail}>
           {book.series}
           {book.seriesIndex !== null && ` · ${book.seriesIndex}`}
+        </p>
+      )}
+      {book.rating > 0 && (
+        <p className={styles.detail} aria-label={`${book.rating} de 5 estrellas`}>
+          {"★".repeat(book.rating)}
         </p>
       )}
       {book.status === "reading" && <p className={styles.badge}>Leyendo · {percent} %</p>}

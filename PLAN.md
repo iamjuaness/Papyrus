@@ -325,24 +325,28 @@ En la estantería, el último libro de cada fila se apoya en su vecino (gira sob
 **Listo cuando:** cada formato importa, abre y guarda progreso, y los metadatos escritos se leen en otra app.
 
 ### v0.8.0 — Al margen
-- [ ] Marcadores, resaltados y notas
-- [ ] Búsqueda en el libro y diccionario
-- [ ] Exportación a Markdown
+- [x] Marcadores, resaltados y notas
+- [x] Búsqueda en el libro
+- [ ] Diccionario sin conexión (necesita elegir un diccionario con licencia libre)
+- [x] Exportación a Markdown
 
 **Listo cuando:** las anotaciones sobreviven a reinicios y a mover el archivo.
 
 ### v0.9.0 — Hábito lector
-- [ ] Estadísticas, metas y rachas
-- [ ] Siguiente de la saga
-- [ ] Sonido ambiente, regla de lectura y descanso visual
+- [x] Estadísticas, metas y rachas
+- [x] Siguiente de la saga
+- [x] Sonido ambiente, regla de lectura y descanso visual
 
 **Listo cuando:** las estadísticas no cuentan el tiempo inactivo.
 
 ### v1.0.0 — Apertura de Papyrus
-- [ ] Copia de seguridad y restauración
+- [x] Copia de seguridad y restauración
 - [ ] Actualizaciones automáticas firmadas (clave privada solo en GitHub Secrets)
-- [ ] Revisión de rendimiento, accesibilidad y seguridad
-- [ ] Pantalla de bienvenida, instalador, icono y capturas
+- [x] Revisión de rendimiento, accesibilidad y seguridad
+- [x] Pantalla de bienvenida, instalador e icono
+- [x] Capturas (1.1.0, en `docs/capturas/`)
+
+Resultado: 0.8, 0.9 y 1.0 salen juntas como 1.0.0, probadas con una biblioteca real de 108 EPUB y 30 PDF: los 138 abren, los 138 tienen portada, y editar y restaurar sus metadatos deja cada archivo byte a byte como estaba. Los resaltados no existen en PDF ni cómics (sí marcadores). Quedan fuera: diccionario, actualizador, estanterías inteligentes, edición en lote, modo párrafo y Hoja real en libros de derecha a izquierda.
 
 **Listo cuando:** una instalación limpia en Windows 11 funciona y se actualiza sola.
 
@@ -350,7 +354,7 @@ En la estantería, el último libro de cada fila se apoya en su vecino (gira sob
 
 | Versión | Contenido |
 |---|---|
-| 1.1 | Lectura en voz alta con voces de Windows |
+| 1.1 | Lectura en voz alta (voces de Windows y voz natural Piper) y rediseño «Tinta y latón» (hecho) |
 | 1.2 | Metadatos y portadas en línea (opcional), catálogos OPDS |
 | 1.3 | Vista dividida, estanterías compartibles |
 | 1.4 | Sincronización de progreso mediante carpeta en la nube |

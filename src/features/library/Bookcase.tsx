@@ -13,6 +13,7 @@ import styles from "./Bookcase.module.css";
 import { useCoverColor } from "./coverColor";
 import {
   binding,
+  fitTitle,
   nearest,
   pack,
   SHELF_HEIGHT,
@@ -24,6 +25,8 @@ import { useScroller } from "./useScroller";
 
 /** Side padding inside each shelf, in pixels. */
 const INSET = 14;
+/** Room the name floating over a book needs. */
+const LABEL_HEIGHT = 76;
 /** Thickness of the board the books stand on. */
 const BOARD = 18;
 
@@ -65,7 +68,7 @@ export function Bookcase({
     width: viewWidth,
     height,
     reveal,
-  } = useScroller(SHELF_HEIGHT / 4);
+  } = useScroller(SHELF_HEIGHT / 4, "shelf");
   const width = viewWidth - INSET * 2;
   const shelves = useMemo(
     () => (width > 0 ? pack(entries, width, plateOf, piled) : []),
@@ -95,6 +98,26 @@ export function Bookcase({
   const current =
     [active, selected].find((id) => id !== null && places.has(id)) ?? books[0]?.id;
   const focusNext = useRef<number | null>(null);
+
+  // The book taken out goes back on a press anywhere but on a book or on the bar that
+  // acts on it (`data-keeps-book`).
+  useEffect(() => {
+    if (selected === null) return;
+    const putBack = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!target.closest("[data-book], [data-keeps-book], dialog")) onSelect(null);
+    };
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]"))
+        onSelect(null);
+    };
+    document.addEventListener("pointerdown", putBack);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", putBack);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [selected, onSelect]);
 
   // The book to focus may render only after the scroll that reveals it.
   useEffect(() => {
@@ -144,8 +167,6 @@ export function Bookcase({
     if (event.key in target) {
       event.preventDefault();
       move(target[event.key]);
-    } else if (event.key === "Escape" && selected !== null) {
-      onSelect(null);
     }
   };
 
@@ -157,6 +178,17 @@ export function Bookcase({
   // The name of the book under the pointer, or focused, floats above it.
   const named = hovered ?? focused;
   const label = named !== null && named !== selected ? places.get(named) : undefined;
+  const labelTop = label
+    ? label.shelf * SHELF_HEIGHT +
+      SHELF_HEIGHT -
+      BOARD -
+      (label.item.kind === "lying"
+        ? label.item.bottom + label.item.height
+        : label.item.height) -
+      14
+    : 0;
+  // With no room above, at the top edge of the case, the name goes over the book.
+  const cramped = labelTop - LABEL_HEIGHT < scrollTop;
 
   return (
     <div className={styles.case}>
@@ -222,17 +254,15 @@ export function Bookcase({
         {label && (
           <div
             className={styles.label}
+            data-below={cramped || undefined}
             aria-hidden="true"
             style={{
-              left: INSET + label.item.x + label.item.width / 2,
-              top:
-                label.shelf * SHELF_HEIGHT +
-                SHELF_HEIGHT -
-                BOARD -
-                (label.item.kind === "lying"
-                  ? label.item.bottom + label.item.height
-                  : label.item.height) -
-                14,
+              // Half the widest label stays clear of both sides.
+              left: Math.min(
+                Math.max(INSET + label.item.x + label.item.width / 2, 140),
+                viewWidth - 140,
+              ),
+              top: cramped ? labelTop + 24 : labelTop,
             }}
           >
             <strong>{label.item.book.title}</strong>
@@ -294,22 +324,13 @@ const ShelfBook = memo(function ShelfBook({
     "--binding": look.color,
     "--ink": look.ink,
   } as CSSProperties;
-  // The title shrinks to fit the spine, and wraps on a thick one, before it is cut short.
-  const withAuthor = thickness >= 26;
-  const room =
-    length - 40 - (withAuthor ? 46 : 0) - (look.finish === "paperback" ? 4 : 16);
-  const wide = book.title.length * 0.56;
-  const lines = thickness >= 34 && wide * 12 > room ? 2 : 1;
-  const fontSize = Math.max(
-    9,
-    Math.min(15, ((thickness - 8) / lines) * 0.8, (room * lines) / wide),
-  );
+  const fit = fitTitle(book.title, surname(book), length, thickness, look.finish);
   const title = (
     <span
-      className={`${styles.spineTitle} ${lines > 1 ? styles.twoLines : ""}`}
-      style={{ fontSize }}
+      className={`${styles.spineTitle} ${fit.lines > 1 ? styles.wrapped : ""}`}
+      style={{ fontSize: fit.size, "--lines": fit.lines } as CSSProperties}
     >
-      {book.title}
+      {fit.text}
     </span>
   );
 
@@ -332,7 +353,7 @@ const ShelfBook = memo(function ShelfBook({
       >
         <span className={styles.spine}>
           <span className={styles.titleBox}>{title}</span>
-          {withAuthor && <span className={styles.spineAuthor}>{surname(book)}</span>}
+          {fit.withAuthor && <span className={styles.spineAuthor}>{surname(book)}</span>}
         </span>
         <span className={styles.front}>
           {selected &&
@@ -371,8 +392,10 @@ export function Room({ className }: { className?: string }) {
         </radialGradient>
       </defs>
       <rect className={styles.wall} width="1600" height="1000" />
+      <rect className={styles.wainscot} y="700" width="1600" height="300" />
       <g filter="url(#room-blur)">
         <rect className={styles.window} x="40" y="30" width="400" height="620" />
+        <circle className={styles.moon} cx="330" cy="150" r="46" />
         <path className={styles.frame} d="M40 30h400v620H40zM236 30v620M40 330h400" />
         <polygon className={styles.beam} points="440,60 760,1000 260,1000 40,650" />
         <rect className={styles.sill} x="20" y="640" width="440" height="26" />

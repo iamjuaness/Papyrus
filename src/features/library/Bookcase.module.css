@@ -1,7 +1,7 @@
 /* Oak grain drawn once from noise; no image files to license. */
 .case {
-  --oak: #ba8452;
-  --oak-back: #8b5a32;
+  --oak: #a8693c;
+  --oak-back: #6e3f21;
   --grain-h: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='240'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.003 0.16' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0 0.03 0.9 0 0 0 -0.28'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
   --grain-v: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='900'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.16 0.003' numOctaves='3' seed='9'/><feColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.12 0 0 0 0 0.03 0.9 0 0 0 -0.28'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
   position: relative;
@@ -20,8 +20,8 @@
 }
 
 :global(:root[data-theme="night"]) .case {
-  --oak: #6e4a2b;
-  --oak-back: #4a2f1a;
+  --oak: #5e3820;
+  --oak-back: #3a2113;
 }
 
 /*
@@ -190,16 +190,17 @@
   writing-mode: vertical-rl;
 }
 
-/* Lines stack across the spine in vertical writing; two at most. */
-.twoLines {
-  max-width: 2.15em;
+/* Lines stack across the spine in vertical writing. */
+.wrapped {
+  max-width: calc(var(--lines) * 1.1em);
+  line-height: 1.1;
   text-align: center;
   white-space: normal;
 }
 
-.lying .twoLines {
+.lying .wrapped {
   max-width: none;
-  max-height: 2.15em;
+  max-height: calc(var(--lines) * 1.1em);
 }
 
 .spineAuthor {
@@ -465,6 +466,10 @@
   transform: translate(-50%, -100%);
 }
 
+.label[data-below] {
+  transform: translate(-50%, 0);
+}
+
 .label span,
 .label small {
   color: #e8d6b8;
@@ -580,7 +585,7 @@
 }
 
 :global(:root[data-theme="night"]) .light {
-  background: radial-gradient(circle at 100% 0, rgb(255 180 90 / 16%), transparent 70%);
+  background: radial-gradient(circle at 100% 0, rgb(255 184 92 / 20%), transparent 70%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -599,58 +604,58 @@
 }
 
 .wall {
-  fill: #dccbb0;
+  fill: #a9bfa9;
 }
 
 .window {
-  fill: #fffaf0;
+  fill: #fff8e8;
 }
 
 .frame {
   fill: none;
-  stroke: #f1e7d8;
+  stroke: #f4ecdb;
   stroke-width: 16;
 }
 
 .beam {
-  fill: rgb(255 248 225 / 35%);
+  fill: rgb(255 240 200 / 38%);
 }
 
 .sill {
-  fill: #efe3cf;
+  fill: #f1e6d0;
 }
 
 .leaf {
-  fill: #6c8a4a;
+  fill: #3f7a4a;
 }
 
 .pot {
-  fill: #b8673f;
+  fill: #c4472b;
 }
 
 .chair {
-  fill: #9c968d;
+  fill: #1f5a52;
 }
 
 .blanket {
-  fill: #ece4d6;
+  fill: #e8b54d;
 }
 
 .sideTable {
-  fill: #8a5b36;
+  fill: #6e3f21;
 }
 
 .mug {
-  fill: #e7a26a;
+  fill: #f4ecdb;
 }
 
 .lampPole {
-  stroke: #3b2f25;
+  stroke: #8e6524;
   stroke-width: 8;
 }
 
 .lampShade {
-  fill: #e9dcc4;
+  fill: #f0d58e;
 }
 
 .glowStop {
@@ -662,15 +667,15 @@
 }
 
 :global(:root[data-theme="night"]) .wall {
-  fill: #2b1f17;
+  fill: #13282b;
 }
 
 :global(:root[data-theme="night"]) .window {
-  fill: #1a2436;
+  fill: #0b1630;
 }
 
 :global(:root[data-theme="night"]) .frame {
-  stroke: #3a2e24;
+  stroke: #1d3538;
 }
 
 :global(:root[data-theme="night"]) .beam {
@@ -678,37 +683,56 @@
 }
 
 :global(:root[data-theme="night"]) .sill {
-  fill: #3b2d22;
+  fill: #1d3538;
 }
 
 :global(:root[data-theme="night"]) .leaf {
-  fill: #2d3b22;
+  fill: #1f3b2a;
 }
 
 :global(:root[data-theme="night"]) .pot {
-  fill: #4a2a1a;
+  fill: #5a2416;
 }
 
 :global(:root[data-theme="night"]) .chair {
-  fill: #3a3631;
+  fill: #173733;
 }
 
 :global(:root[data-theme="night"]) .blanket {
-  fill: #5a5248;
+  fill: #7a5a22;
 }
 
 :global(:root[data-theme="night"]) .sideTable {
-  fill: #3a2617;
+  fill: #2a170c;
 }
 
 :global(:root[data-theme="night"]) .mug {
-  fill: #7a5034;
+  fill: #c9b99a;
 }
 
 :global(:root[data-theme="night"]) .lampShade {
-  fill: #ffcf88;
+  fill: #ffd58a;
 }
 
 :global(:root[data-theme="night"]) .glow {
-  opacity: 0.55;
+  opacity: 0.7;
+}
+
+/* A moon in the night window; hidden by day. */
+.moon {
+  fill: #f6efd8;
+  opacity: 0;
+}
+
+:global(:root[data-theme="night"]) .moon {
+  opacity: 0.9;
+}
+
+/* Wainscot along the bottom of the wall. */
+.wainscot {
+  fill: rgb(20 50 46 / 22%);
+}
+
+:global(:root[data-theme="night"]) .wainscot {
+  fill: rgb(0 0 0 / 30%);
 }

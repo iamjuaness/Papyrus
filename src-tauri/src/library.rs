@@ -49,6 +49,8 @@ pub struct Book {
     /// File size in bytes, which the shelf turns into the thickness of the spine.
     pub size: i64,
     pub format: &'static str,
+    /// Stars from 1 to 5; 0 when unrated.
+    pub rating: i64,
 }
 
 #[derive(Serialize)]
@@ -153,9 +155,10 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
         "SELECT book_id, collection_id FROM collection_books ORDER BY collection_id",
     )?;
     let mut statement = conn.prepare(
-        "SELECT b.id, b.title, b.subjects, b.series, b.series_index, b.cover, b.status,
+        "SELECT b.id, b.title, b.subjects, b.series, b.series_index,
+                COALESCE(b.custom_cover, b.cover), b.status,
                 b.favorite, b.added_at, p.fraction, p.updated_at, f.folder_id, f.missing,
-                f.size, f.path
+                f.size, f.path, b.rating
          FROM books b JOIN book_files f ON f.book_id = b.id
          LEFT JOIN progress p ON p.book_id = b.id
          ORDER BY b.id",
@@ -186,6 +189,7 @@ pub fn books(conn: &Connection, covers: &Path) -> rusqlite::Result<Vec<Book>> {
                 last_read: row.get(10)?,
                 size: row.get(13)?,
                 format: Format::of(Path::new(&path)).map_or("epub", Format::name),
+                rating: row.get(15)?,
             });
         }
         let folder: i64 = row.get(11)?;
@@ -265,6 +269,10 @@ pub fn merge_authors(conn: &mut Connection, from: i64, into: i64) -> rusqlite::R
 
 /// "Gabriel García Márquez" sorts as "Márquez, Gabriel García" until the user corrects it.
 fn default_sort(name: &str) -> String {
+    // "Varios autores" is not a person.
+    if name.to_lowercase().starts_with("varios ") {
+        return name.to_owned();
+    }
     match name.rsplit_once(' ') {
         Some((first, last)) if !name.contains(',') => format!("{last}, {first}"),
         _ => name.to_owned(),
@@ -349,6 +357,16 @@ pub fn set_status(conn: &Connection, id: i64, status: &str) -> Result<(), String
     )
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// A book finished before it reached Papyrus: read, but with no date, so it does not
+/// count among the books finished this year.
+pub fn mark_read_before(conn: &Connection, id: i64) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("UPDATE books SET status = 'read' WHERE id = ?1", [id])?;
+    // A second statement: the trigger on the status has just dated it.
+    tx.execute("UPDATE books SET finished_at = NULL WHERE id = ?1", [id])?;
+    tx.commit()
 }
 
 pub fn set_favorite(conn: &Connection, id: i64, favorite: bool) -> rusqlite::Result<()> {
@@ -527,6 +545,7 @@ fn scan_folder(
 
         let result = formats::read(entry.path(), format).and_then(|mut book| {
             let cover = save_cover(covers, book.cover.as_ref()).map_err(epub::Error::Unreadable)?;
+            formats::tidy(&mut book.meta, entry.path());
             if book.meta.series.is_none()
                 && let Some((series, index)) =
                     series_from_place(Path::new(&folder.path), entry.path())
@@ -582,6 +601,63 @@ fn scan_folder(
     }
     Ok(())
 }
+
+/// Largest cover the interface may hand over, for books whose file has none.
+const MAX_DRAWN_COVER: usize = 4 * 1024 * 1024;
+
+/// Keeps a cover drawn by the interface (the first page of a PDF). A cover the file
+/// itself provides is never replaced.
+pub fn set_drawn_cover(
+    conn: &Connection,
+    covers: &Path,
+    id: i64,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    if bytes.len() > MAX_DRAWN_COVER {
+        return Err("La portada es demasiado grande.".into());
+    }
+    let extension = epub::image_extension(&bytes).ok_or("La portada no es una imagen.")?;
+    let cover = epub::Cover { bytes, extension };
+    let name = save_cover(covers, Some(&cover)).map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE books SET cover = ?2 WHERE id = ?1 AND cover IS NULL",
+        params![id, name],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Uses an image the user picked as the cover, or goes back to the file's own with
+/// `None`. The book file is not touched.
+pub fn set_custom_cover(
+    conn: &Connection,
+    covers: &Path,
+    id: i64,
+    image: Option<&Path>,
+) -> Result<(), String> {
+    let name = match image {
+        Some(path) => {
+            let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
+            if size > MAX_PICKED_COVER {
+                return Err("La imagen es demasiado grande (máximo 20 MB).".into());
+            }
+            let bytes = fs::read(path).map_err(|e| e.to_string())?;
+            let extension = epub::image_extension(&bytes)
+                .ok_or("La portada debe ser JPEG, PNG, GIF o WebP.")?;
+            let cover = epub::Cover { bytes, extension };
+            save_cover(covers, Some(&cover)).map_err(|e| e.to_string())?
+        }
+        None => None,
+    };
+    conn.execute(
+        "UPDATE books SET custom_cover = ?2 WHERE id = ?1",
+        params![id, name],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+const MAX_PICKED_COVER: u64 = 20 * 1024 * 1024;
 
 /// Stores the cover under the hash of its content and returns the file name.
 fn save_cover(covers: &Path, cover: Option<&epub::Cover>) -> std::io::Result<Option<String>> {
@@ -650,7 +726,7 @@ fn save_book(conn: &Connection, book: &epub::Book, cover: Option<&str>) -> rusql
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT (fingerprint) DO UPDATE SET title = ?2, language = ?3,
              publisher = ?4, description = ?5, subjects = ?6, series = ?7,
-             series_index = ?8, cover = ?9, published = ?10, isbn = ?11
+             series_index = ?8, cover = COALESCE(?9, cover), published = ?10, isbn = ?11
          RETURNING id",
         params![
             book.fingerprint,

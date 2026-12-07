@@ -3,7 +3,14 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--color-bg);
+  /* A reading desk under a lamp: lighter where the book lies, darker at the edges. */
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      transparent 40%,
+      color-mix(in srgb, var(--color-wood) 22%, transparent)
+    ),
+    var(--color-bg);
 }
 
 .toolbar {
@@ -11,15 +18,53 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-brass) 22%, transparent);
   background: var(--color-wood);
   color: var(--color-on-wood);
+}
+
+/* Quiet buttons on the bar: the page is what matters. */
+.toolbar button:not([class~="primary"]) {
+  border-color: transparent;
+  background: rgb(255 255 255 / 6%);
+  color: inherit;
+}
+
+.toolbar button:not([class~="primary"], :disabled):hover,
+.toolbar button[aria-pressed="true"],
+.toolbar button[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--color-brass) 45%, transparent);
+  background: rgb(255 255 255 / 12%);
 }
 
 .toolbar select {
   font: inherit;
 }
 
+.toolbar button {
+  white-space: nowrap;
+}
+
 .toolbar :focus-visible {
+  outline-color: var(--color-on-wood);
+}
+
+.voice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-wood);
+  color: var(--color-on-wood);
+}
+
+.voice select {
+  max-width: 16rem;
+  font: inherit;
+}
+
+.voice :focus-visible {
   outline-color: var(--color-on-wood);
 }
 
@@ -27,8 +72,11 @@
   flex: 1;
   margin: 0;
   overflow: hidden;
-  font-size: 1rem;
-  font-weight: normal;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -188,13 +236,37 @@
 .page[data-tint="dark"] .sheet {
   filter: invert(1) hue-rotate(180deg) brightness(0.9);
 }
+
+/* Dimmed pages keep their colors and sit on the dark paper. */
+.page[data-tint="dim"] {
+  background: var(--paper);
+}
+
+.page[data-tint="dim"] .tint {
+  display: none;
+}
+
+.page[data-tint="dim"] .sheet {
+  filter: brightness(0.82);
+}
+
+/* A magnified page is larger than the book and scrolls inside it. */
+.page[data-zoomed] .sheet {
+  overflow: auto;
+}
+
+.page[data-zoomed] .sheet > * {
+  width: calc(var(--zoom) * 100%);
+  height: calc(var(--zoom) * 100%);
+}
 /* Strips at both sides where the page can be grabbed, or clicked to turn. */
 .grab {
   position: absolute;
   z-index: 7;
   top: 0;
   bottom: 0;
-  width: 12%;
+  /* The margin only: text under a wider strip could not be selected. */
+  width: min(7%, 52px);
   cursor: grab;
   touch-action: none;
 }
@@ -219,7 +291,8 @@
   padding: var(--space-3);
   background: var(--color-panel);
   color: var(--color-on-wood);
-  box-shadow: -4px 0 16px rgb(0 0 0 / 35%);
+  box-shadow: -12px 0 40px rgb(0 0 0 / 35%);
+  border-left: 1px solid color-mix(in srgb, var(--color-brass) 25%, transparent);
 }
 
 .settings fieldset {
@@ -229,7 +302,18 @@
   /* Fieldsets refuse to shrink below their content unless told to. */
   min-width: 0;
   margin: 0;
-  border: 1px solid rgb(255 255 255 / 20%);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius);
+}
+
+.settings legend {
+  padding: 0 var(--space-1);
+  color: var(--color-brass);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .settings select {
@@ -315,7 +399,8 @@
   padding: var(--space-3);
   background: var(--color-panel);
   color: var(--color-on-wood);
-  box-shadow: 4px 0 16px rgb(0 0 0 / 35%);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 35%);
+  border-right: 1px solid color-mix(in srgb, var(--color-brass) 25%, transparent);
 }
 
 .toc ol {
@@ -332,6 +417,15 @@
   text-align: left;
 }
 
+.toc button {
+  border-radius: var(--radius);
+  line-height: 1.35;
+}
+
+.toc button:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
 .toc button[aria-current="location"] {
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -346,7 +440,293 @@
   font-size: 0.85rem;
 }
 
-.footer progress {
+.chapterName {
+  max-width: 18rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress {
+  position: relative;
+  display: flex;
   flex: 1;
+  align-items: center;
+  min-width: 8rem;
+}
+
+.progress input {
+  width: 100%;
+  margin: 0;
   accent-color: var(--color-accent);
+}
+
+/* Where each chapter starts. */
+.progress i {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  background: var(--color-ink-muted);
+  opacity: 0.6;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.zoom output {
+  min-width: 3.5rem;
+  text-align: center;
+}
+
+.loading {
+  position: absolute;
+  z-index: 5;
+  top: 45%;
+  right: 0;
+  left: 0;
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Search and notes. */
+.side {
+  position: absolute;
+  z-index: 8;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(24rem, 90%);
+  overflow: hidden auto;
+  padding: var(--space-3);
+  background: var(--color-panel);
+  color: var(--color-on-wood);
+  box-shadow: -12px 0 40px rgb(0 0 0 / 35%);
+  border-left: 1px solid color-mix(in srgb, var(--color-brass) 25%, transparent);
+}
+
+.side > * {
+  flex: none;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.chapter {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: 0.9rem;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.entries li > button {
+  display: block;
+  border-color: rgb(255 255 255 / 20%);
+  background: rgb(0 0 0 / 18%);
+  color: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.entries small,
+.entries q,
+.note {
+  display: block;
+}
+
+.entries q {
+  margin-top: 4px;
+  padding-left: var(--space-2);
+  border-left: 4px solid;
+}
+
+.entries .row button {
+  padding: 2px var(--space-2);
+  font-size: 0.8rem;
+}
+
+.note {
+  margin-top: 4px;
+  font-style: italic;
+  white-space: pre-wrap;
+}
+
+.side textarea,
+.menu textarea {
+  width: 100%;
+  font: inherit;
+}
+
+.menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: 340px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  color: var(--color-on-wood);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
+  transform: translate(-50%, -100%);
+}
+
+.menu[data-below] {
+  transform: translate(-50%, 0);
+}
+
+.menu form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.menu button {
+  padding: 2px var(--space-2);
+}
+
+.menu .swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+}
+
+.menu .swatch[aria-pressed="true"] {
+  outline: 3px solid var(--color-on-wood);
+}
+
+/* Always laid out, so the note can be measured before it is shown. */
+.footnote {
+  position: absolute;
+  z-index: 9;
+  bottom: var(--space-3);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(34rem, 90%);
+  height: 16rem;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 50%);
+  transform: translateX(-50%);
+  visibility: hidden;
+}
+
+.footnote[data-open] {
+  visibility: visible;
+}
+
+.footnote > button {
+  align-self: flex-end;
+}
+
+.footnote > div {
+  flex: 1;
+  min-height: 0;
+}
+
+.footnote > div > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.finished,
+.notice {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  border-radius: var(--radius);
+  background: var(--color-panel);
+  color: var(--color-on-wood);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 50%);
+  transform: translateX(-50%);
+}
+
+.finished {
+  bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: 92%;
+  padding: var(--space-3);
+  text-align: center;
+}
+
+.finished .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.notice {
+  top: var(--space-2);
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.ruler {
+  position: fixed;
+  z-index: 7;
+  right: 0;
+  left: 0;
+  height: 2.2em;
+  /* Everything but the line under the pointer is slightly veiled. */
+  box-shadow: 0 0 0 100vh rgb(0 0 0 / 28%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.picture {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: rgb(0 0 0 / 88%);
+  cursor: zoom-out;
+}
+
+.picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { useDrawnCovers } from "./pdfCovers";
 
 /** The library as the database sees it, reloaded whenever the scanner reports changes. */
 export function useLibrary() {
@@ -22,6 +23,8 @@ export function useLibrary() {
     return () => void subscription.then((unlisten) => unlisten());
   }, [reload]);
 
+  useDrawnCovers(library?.books, reload);
+
   /** Runs a change and reloads; resolves to whether the change worked. */
   const run = async (action: () => Promise<void>) => {
     setError(null);
@@ -39,6 +42,7 @@ export function useLibrary() {
     library,
     error,
     act: run,
+    reload,
     addFolder: () => run(api.addFolder),
     removeFolder: (id: number) => run(() => api.removeFolder(id)),
     rescan: () => run(api.rescan),

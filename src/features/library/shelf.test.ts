@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Book } from "./api";
 import {
   binding,
+  fitTitle,
   luminance,
   nearest,
   pack,
@@ -29,6 +30,7 @@ const book = (id: number, extra: Partial<Book> = {}): Book => ({
   addedAt: id,
   size: 300_000,
   format: "epub",
+  rating: 0,
   ...extra,
 });
 
@@ -133,4 +135,19 @@ describe("shelf", () => {
       expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(3);
     }
   });
+});
+
+it("a spine keeps the whole title, giving up the author first", () => {
+  const long = "Harry Potter y las Reliquias de la Muerte";
+  const thick = fitTitle(long, "Rowling", 190, 42, "leather");
+  expect(thick.text).toBe(long);
+  expect(thick.lines).toBeGreaterThan(1);
+  const thin = fitTitle(long, "Rowling", 160, 30, "cloth");
+  expect(thin.text).toBe(long);
+  expect(thin.withAuthor).toBe(false);
+  // Only a subtitle is ever left out.
+  const book = "Memoriza como Sherlock Holmes: aprende y domina la técnica del palacio";
+  expect(fitTitle(book, "Allen", 170, 28, "cloth").text).toBe(
+    "Memoriza como Sherlock Holmes",
+  );
 });

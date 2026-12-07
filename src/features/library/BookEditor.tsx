@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
   bookDetails,
+  chooseCover,
+  coverUrl,
   editBook,
+  markReadBefore,
+  resetCover,
   restoreOriginal,
   setFavorite,
   setInCollection,
+  setRating,
   setStatus,
   STATUSES,
   type Book,
@@ -13,6 +18,7 @@ import {
   type Status,
 } from "./api";
 import styles from "./LibraryScreen.module.css";
+import { Stars } from "./Stars";
 
 type Form = Record<
   | "title"
@@ -156,6 +162,12 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
             ))}
           </select>
         </label>
+        <button type="button" onClick={() => void act(() => markReadBefore(book.id))}>
+          Ya lo leí antes
+        </button>
+        <p className={styles.hint}>
+          Lo marca como leído sin contarlo en los libros terminados este año.
+        </p>
         <label>
           <input
             type="checkbox"
@@ -166,6 +178,10 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
           />{" "}
           Favorito
         </label>
+        <Stars
+          value={book.rating}
+          onChange={(rating) => void act(() => setRating(book.id, rating))}
+        />
         {collections.map((collection) => (
           <label key={collection.id}>
             <input
@@ -182,6 +198,20 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
         ))}
       </fieldset>
 
+      <fieldset>
+        <legend>Portada</legend>
+        <p className={styles.hint}>Solo en Papyrus; no cambia el archivo.</p>
+        <div className={styles.coverRow}>
+          {book.coverPath && <img src={coverUrl(book.coverPath)} alt="Portada actual" />}
+          <button type="button" onClick={() => void act(() => chooseCover(book.id))}>
+            Cambiar portada…
+          </button>
+          <button type="button" onClick={() => void act(() => resetCover(book.id))}>
+            Usar la del archivo
+          </button>
+        </div>
+      </fieldset>
+
       {form ? (
         <form
           onSubmit={(event) => {
@@ -191,10 +221,12 @@ export function BookEditor({ book, collections, act, onClose }: Props) {
         >
           <fieldset disabled={busy}>
             <legend>Datos del libro</legend>
-            <p className={styles.hint}>
-              Se guardan dentro del archivo EPUB, para que otras apps los vean. La primera
-              vez se guarda una copia del original.
-            </p>
+            {writable && (
+              <p className={styles.hint}>
+                Se guardan dentro del archivo {book.format.toUpperCase()}, para que otras
+                apps los vean. La primera vez se guarda una copia del original.
+              </p>
+            )}
             {field("title", "Título")}
             {field("authors", "Autores (uno por línea)", true)}
             {field("subjects", "Géneros y etiquetas (separados por comas)")}

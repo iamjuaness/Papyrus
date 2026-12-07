@@ -1,0 +1,121 @@
+.settings {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  line-height: 1.55;
+}
+
+/* Each section opens with a heading over a thin brass rule. */
+.settings h3 {
+  margin: var(--space-4) 0 var(--space-3);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  font-size: 1.6rem;
+}
+
+.settings h3:first-child {
+  margin-top: var(--space-2);
+}
+
+.settings fieldset {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.settings legend {
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings :is(input:not([type="radio"], [type="checkbox"], [type="range"]), select) {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.settings ul li {
+  margin-bottom: var(--space-1);
+}
+
+.stats dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.stats dl > div {
+  min-width: 9rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.stats dt {
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+}
+
+.stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: 7rem;
+  max-width: 30rem;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.chart li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.chart span {
+  width: 100%;
+  min-height: 1px;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--color-ink-muted) 45%, transparent);
+}
+
+.chart span[data-met] {
+  background: var(--color-accent);
+}
+
+.chart small {
+  color: var(--color-ink-muted);
+}
+
+.hint {
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+}
+
+.shortcuts th {
+  padding: 2px var(--space-3) 2px 0;
+  font-weight: normal;
+  text-align: left;
+}

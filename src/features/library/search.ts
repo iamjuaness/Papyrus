@@ -6,6 +6,9 @@ export const fold = (text: string) =>
 
 const byText = (a: string, b: string) => a.localeCompare(b, "es", { numeric: true });
 
+/** "¿Cómo pensar…?" files under C: opening marks do not count. */
+const sortTitle = (title: string) => title.replace(/^[^\p{L}\p{N}]+/u, "");
+
 export type Filter = {
   author?: string;
   series?: string;
@@ -15,7 +18,7 @@ export type Filter = {
   favorites?: boolean;
 };
 
-export type Order = "title" | "author" | "series" | "added" | "read";
+export type Order = "title" | "author" | "series" | "added" | "read" | "rating";
 
 export const ORDERS: Record<Order, string> = {
   title: "Título",
@@ -23,6 +26,7 @@ export const ORDERS: Record<Order, string> = {
   series: "Saga",
   added: "Añadido recientemente",
   read: "Leído recientemente",
+  rating: "Valoración",
 };
 
 /**
@@ -40,7 +44,7 @@ export function searchBooks(
   const sortName = (book: Book) =>
     book.authors.map((a) => sortNames.get(a) ?? a).join(" ") || "￿";
   const compare: Record<Order, (a: Book, b: Book) => number> = {
-    title: (a, b) => byText(a.title, b.title),
+    title: (a, b) => byText(sortTitle(a.title), sortTitle(b.title)),
     author: (a, b) =>
       byText(sortName(a), sortName(b)) ||
       byText(a.series ?? "", b.series ?? "") ||
@@ -54,6 +58,7 @@ export function searchBooks(
       byText(a.title, b.title),
     added: (a, b) => b.addedAt - a.addedAt || byText(a.title, b.title),
     read: (a, b) => (b.lastRead ?? 0) - (a.lastRead ?? 0) || byText(a.title, b.title),
+    rating: (a, b) => b.rating - a.rating || byText(a.title, b.title),
   };
   return books
     .filter((book) => {
@@ -121,4 +126,17 @@ export function genres(books: Book[]): [string, number][] {
       counts.set(subject, (counts.get(subject) ?? 0) + 1);
   }
   return [...counts].sort(([a], [b]) => byText(a, b));
+}
+
+/** The volume that follows `book` in its series, if the library holds it. */
+export function nextInSeries(books: Book[], book: Book): Book | null {
+  if (!book.series || book.seriesIndex === null) return null;
+  const after = books.filter(
+    (b) =>
+      b.available &&
+      b.series === book.series &&
+      b.seriesIndex !== null &&
+      b.seriesIndex > book.seriesIndex!,
+  );
+  return after.sort((a, b) => a.seriesIndex! - b.seriesIndex!)[0] ?? null;
 }
